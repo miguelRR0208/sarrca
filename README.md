@@ -1,91 +1,3 @@
- paul-devops
-# Traviesos.py — Sistema de Monitoreo de Calidad del Aire 🍃☁️
-
-Repositorio central para el desarrollo, control de versiones y documentación del sistema de monitoreo comunitario de la calidad del aire.
-
----
-
-## Estructura del Repositorio
-
-El proyecto utiliza una organización limpia de carpetas para separar el código, las pruebas y la documentación:
-
-```text
-Traviesos.py/
-├── backend/        # Servidor y lógica del sistema (NestJS + TypeScript)
-├── frontend/       # Interfaz web de usuario (React + TypeScript)
-├── docs/           # Documentación oficial del proyecto y diagramas
-├── scripts/        # Herramientas y scripts de apoyo
-├── .env.example    # Plantilla de variables de entorno seguras
-├── .gitignore      # Archivos ignorados por Git
-└── README.md       # Guía de instalación y uso del proyecto
-```
-
----
-
-## Requisitos Previos
-
-Antes de comenzar a trabajar en el equipo, asegúrate de tener instalado en tu computadora:
-* **Node.js** (Versión LTS recomendada)
-* **Git** (Para el control de versiones)
-* **PostgreSQL** (Para la base de datos local)
-
----
-
-## Guía de Instalación Rápida para el Equipo
-
-Sigue estos pasos sencillos para descargar el proyecto y configurarlo en tu entorno local:
-
-### 1. Clonar el Repositorio
-Abre tu terminal y ejecuta el siguiente comando:
-```bash
-git clone [https://github.com/TU-USUARIO/Traviesos.py.git](https://github.com/TU-USUARIO/Traviesos.py.git)
-cd Traviesos.py
-```
-
-### 2. Cambiar a la Rama de Desarrollo
-Nunca trabajes directamente sobre `main`. Cámbiate a la rama de integración del equipo:
-```bash
-git switch develop
-```
-
-### 3. Configurar tus Variables de Entorno
-Copia el archivo de ejemplo `.env.example` y renómbralo como `.env` en tu entorno local:
-* **En Windows (PowerShell):**
-  ```powershell
-  Copy-Item .env.example .env
-  ```
-* **En Mac / Linux / Git Bash:**
-  ```bash
-  cp .env.example .env
-  ```
-> *Abre el archivo `.env` con cualquier editor de texto (como VS Code o el Bloc de notas) y ajusta los datos de tu base de datos local de PostgreSQL (usuario y contraseña).*
-
-### 4. Instalar Dependencias
-Entra a las carpetas correspondientes e instala las librerías necesarias:
-* **Para el Backend:**
-  ```bash
-  cd backend
-  npm install
-  ```
-* **Para el Frontend:**
-  ```bash
-  cd frontend
-  npm install
-  ```
-
----
-
-## Flujo de Trabajo con Git (Resumen de Reglas)
-
-Para mantener el orden en el equipo y cumplir con los estándares de la materia:
-1. **Partir de `develop`:** Antes de empezar una tarea, actualiza tu repositorio local (`git pull origin develop`).
-2. **Crear rama personal:** Crea tu rama de trabajo siguiendo el formato establecido por el equipo (ej: `Nombre — desarrollador`).
-3. **Formato de Commits:** Utiliza *Conventional Commits* (ej: `feat: agregar componente de mapa`, `fix: corregir conexión a base de datos`).
-4. **Pull Request (PR):** Al terminar tu tarea, sube tu rama a GitHub y abre una Pull Request hacia `develop` para que un compañero realice la revisión cruzada obligatoria antes de integrar los cambios.
-
----
-*Proyecto académico SARRCA — Administración de Proyectos de Software / Universidad Autónoma de Zacatecas.*
-=======
 # Traviesos.py · SARRCA
 
 SARRCA es el sistema que estamos haciendo para la red de sensores de calidad del aire de Zacatecas y Guadalupe. La idea es que las lecturas de los sensores M5Stack lleguen solas, se guarden sin perder ni repetir ninguna, se calculen los promedios como dice la NOM-025 y salgan los reportes diario y mensual que hoy se hacen a mano en Excel.
@@ -230,7 +142,7 @@ Traviesos.py/
 
 Dentro de cada app, cuando se cree, va lo de la tabla de capas: `models.py`, `services.py`, `selectors.py`, `views.py`, `urls.py`, `forms.py`, `jobs.py`, `templates/<app>/`, `management/commands/` y `tests/`.
 
-> Las carpetas de `src/` ahorita solo tienen un `.gitkeep`, sin `__init__.py`, para que `startapp` no se queje: `python manage.py startapp cuentas src/cuentas` (y así con cada una). En el `apps.py` de cada app queda `name = "cuentas"`, sin el `src.`.
+> Cada app ya tiene su `__init__.py` y su `apps.py` con `name = "cuentas"` (sin el `src.`). Si algún archivo dice *Provisional* arriba, es un lugar apartado: lo reemplaza completo quien programa esa parte.
 
 ### ¿Dónde pongo lo que voy a programar?
 
@@ -259,13 +171,35 @@ Si no saben en qué módulo va algo, pregunten antes de crear el archivo.
 
 ## Instalación
 
-Todavía no está, falta el `docker-compose` y el esqueleto de Django. Cuando esté la idea es que sea algo así:
+Necesitas Docker Desktop (o Docker con Compose) y, para correr las pruebas desde tu máquina, Python 3.12 o más nuevo.
 
 ```bash
-cp .env.example .env          # y llenar los valores
-docker compose up --build
+cp .env.example .env      # y llena DJANGO_SECRET_KEY, SARRCA_DB_CONTRASENA y SARRCA_CLAVE_SECRETOS
+docker compose up -d --build
 docker compose exec web python manage.py migrate
 docker compose exec web python manage.py crear_admin
 docker compose exec web python manage.py precargar_cuentas
 ```
- develop
+
+La web queda en http://127.0.0.1:8000/. Con `docker compose logs -f worker` ves qué está haciendo el proceso de fondo.
+
+Para generar la clave de cifrado:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+### Pruebas
+
+La base corre en Docker y las pruebas desde tu máquina (el `.env` ya apunta a `127.0.0.1`):
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate         # en Linux o Mac: source .venv/bin/activate
+pip install -r requirements.txt
+docker compose up -d db
+pytest
+ruff check .
+```
+
+Si el puerto 5432 de tu máquina ya está ocupado (por ejemplo, porque tienes otro PostgreSQL), pon otro en `SARRCA_DB_PUERTO` del `.env`, como `55432`, y vuelve a levantar la base.
