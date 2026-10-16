@@ -10,6 +10,8 @@ from types import SimpleNamespace
 
 from django.shortcuts import render
 
+from cuentas.models import Rol
+from cuentas.permisos import rol_requerido
 from reportes.formato import fecha_larga
 from reportes.series import graficas_del_reporte
 
@@ -53,6 +55,7 @@ def _dia_pedido(texto: str | None) -> date:
         return ayer
 
 
+@rol_requerido(Rol.ADMINISTRADOR)
 def reporte_diario(request):
     dia = _dia_pedido(request.GET.get("fecha"))
     sensores = [
