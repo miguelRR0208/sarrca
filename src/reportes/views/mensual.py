@@ -17,11 +17,22 @@ from calculo.services import resultados_mes
 from cuentas.models import Rol
 from cuentas.permisos import rol_requerido
 from reportes.formato import dia_corto, mes_largo
-from reportes.reporte_diario import armar_reporte_diario, dias_con_lecturas
+from reportes.reporte_diario import (
+    armar_reporte_diario,
+    colonia_del_dia,
+    colores_de,
+    dias_con_lecturas,
+)
+from reportes.selectors import calendario_del_mes
 from reportes.series import VARIABLES_REPORTE
 from reportes.views.diario import dia_pedido, sensores_pedidos
 
 CON_LIMITE = (("PM2.5", Variable.PM25), ("PM10", Variable.PM10))
+SIN_LIMITE = (
+    ("PM1", Variable.PM1, "µg/m³"),
+    ("PM4", Variable.PM4, "µg/m³"),
+    ("CO2", Variable.CO2, "ppm"),
+)
 
 
 def mes_pedido(texto: str | None, hoy: date) -> tuple[int, int]:
@@ -60,6 +71,65 @@ def _lista_de_dias(fechas: tuple[date, ...]) -> str:
     if len(textos) < 2:
         return "".join(textos)
     return ", ".join(textos[:-1]) + " y " + textos[-1]
+
+
+@dataclass(frozen=True, slots=True)
+class VariableDelMes:
+    """Días válidos, promedio y excedencias de PM2.5 o PM10 de un sensor en el mes."""
+
+    resultado: ResultadoMes
+    dias_del_mes: int
+
+    @property
+    def dias_validos(self) -> int:
+        return self.resultado.dias_validos
+
+    @property
+    def porcentaje(self) -> int:
+        if not self.dias_del_mes:
+            return 0
+        return min(100, round(100 * self.resultado.dias_validos / self.dias_del_mes))
+
+    @property
+    def excedencias(self) -> tuple[date, ...]:
+        return self.resultado.dias_con_excedencia
+
+    @property
+    def texto_excedencias(self) -> str:
+        return _lista_de_dias(self.resultado.dias_con_excedencia)
+
+
+def _filas_por_sensor(elegidos, resultados, dias_del_mes, primer_dia, ultimo_dia, hoy):
+    colores = colores_de(elegidos)
+    calendario = calendario_del_mes([s.pk for s in elegidos], primer_dia, ultimo_dia, hoy)
+    filas = []
+    for sensor in elegidos:
+        colonia, municipio = colonia_del_dia(sensor.pk, min(ultimo_dia, hoy))
+        del_sensor = resultados[sensor.pk]
+        filas.append(
+            {
+                "sensor": sensor,
+                "color": colores[sensor.pk],
+                "colonia": colonia,
+                "municipio": municipio,
+                "dias_con_medicion": del_sensor[Variable.PM25].dias_con_medicion,
+                "variables": [
+                    VariableDelMes(del_sensor[variable], dias_del_mes) for _, variable in CON_LIMITE
+                ],
+                "otras": [
+                    CeldaMes(del_sensor[variable], dias_del_mes, unidad)
+                    for _, variable, unidad in SIN_LIMITE
+                ],
+                "calendario": calendario[sensor.pk],
+            }
+        )
+    return filas
+
+
+def _enlace_mes(anio: int, mes: int, elegidos) -> str:
+    return "?" + urlencode(
+        [("mes", f"{anio:04d}-{mes:02d}")] + [("sensores", s.pk) for s in elegidos]
+    )
 
 
 def _limites(ultimo_dia: date) -> list[dict]:
@@ -131,8 +201,20 @@ def reporte_mensual(request):
         for dia in dias_con_lecturas(elegidos, primer_dia, min(ultimo_dia, hoy))
     ]
 
+    anterior = primer_dia - timedelta(days=1)
+    siguiente = ultimo_dia + timedelta(days=1)
     contexto = {
         "seccion": "reportes",
+        "con_limite": CON_LIMITE,
+        "otras_etiquetas": [etiqueta for etiqueta, _, _ in SIN_LIMITE],
+        "filas_sensor": _filas_por_sensor(
+            elegidos, resultados, dias_del_mes, primer_dia, ultimo_dia, hoy
+        ),
+        "dias_del_mes": dias_del_mes,
+        "mes_anterior": _enlace_mes(anterior.year, anterior.month, elegidos),
+        "mes_siguiente": None
+        if en_curso
+        else _enlace_mes(siguiente.year, siguiente.month, elegidos),
         "mes_valor": f"{anio:04d}-{mes:02d}",
         "titulo_mes": mes_largo(anio, mes),
         "todos": todos,

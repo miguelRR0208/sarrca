@@ -10,11 +10,15 @@ from cuentas.models import Cuenta, Origen, Rol
 from cuentas.models import Estado as EstadoCuenta
 from cuentas.services import crear_administrador
 from lecturas.models import Lectura
+from reportes import formato
 from reportes.selectors import (
     Estado,
     EstadoDia,
     estado_red,
     hueco_mas_largo,
+    limites_del_trimestre,
+    promedio_de_ayer,
+    trimestre_en_curso,
     ultima_hora_cerrada,
 )
 from sensores.models import Colonia, Sensor, Ubicacion
@@ -195,13 +199,21 @@ def test_la_continuidad_cubre_30_dias(db):
     assert datos.continuidad[-1].fecha == HOY
 
 
-def test_el_porcentaje_de_la_red_suma_todos_los_sensores(db):
-    uno = crear_sensor("S-1", desde=date(2026, 10, 12))
-    dos = crear_sensor("S-2", desde=date(2026, 10, 12))
-    dia_valido(uno, date(2026, 10, 12))
-    dia_valido(uno, date(2026, 10, 13))
-    dia_valido(dos, date(2026, 10, 12))
-    assert estado_red(a_las(12)).porcentaje_validos == 75
+def test_trae_pm25_y_pm10_de_la_ultima_lectura(db):
+    sensor = crear_sensor("S-1")
+    lectura(sensor, a_las(11))
+    Lectura.objects.filter(sensor=sensor).update(pm2_5=21.3, pm10_0=34.8)
+    datos = de(estado_red(a_las(12)), "S-1")
+    assert (datos.ultima_pm25, datos.ultima_pm10) == (21.3, 34.8)
+
+
+def test_el_promedio_de_ayer_solo_con_dias_validos(db):
+    sensor = crear_sensor("S-1")
+    dia_valido(sensor, HOY - timedelta(days=1))
+    assert promedio_de_ayer(sensor.pk, HOY) == {"pm25": Decimal("12.0"), "pm10": None}
+    otro = crear_sensor("S-2")
+    dia_valido(otro, HOY - timedelta(days=1), valido=False)
+    assert promedio_de_ayer(otro.pk, HOY) == {"pm25": None, "pm10": None}
 
 
 # Hueco más largo
@@ -246,9 +258,10 @@ def test_el_panel_muestra_cada_sensor_sin_mac_ni_token(client, admin, colonia):
     assert "batería" not in html.lower().replace("la batería o el wifi", "")
 
 
-def test_el_panel_se_actualiza_solo_cada_15_minutos(client, admin):
+def test_el_panel_se_actualiza_al_ritmo_del_sondeo(client, admin, settings):
+    settings.SARRCA_SONDEO_MIN = 5
     html = entrar(client, admin).get(reverse("reportes:panel_red")).content.decode()
-    assert 'hx-trigger="every 15m"' in html
+    assert 'hx-trigger="every 5m"' in html
     assert "X-Consulta-Automatica" in html
 
 
@@ -295,3 +308,58 @@ def test_carga_en_menos_de_5_segundos_con_7_sensores(client, admin, colonia):
     inicio = time.monotonic()
     assert client.get(reverse("reportes:panel_red")).status_code == 200
     assert time.monotonic() - inicio < 5
+
+
+def test_el_panel_muestra_la_franja_y_el_reloj_del_sensor_elegido(client, admin):
+    hoy = datetime.now().date()
+    sensor = crear_sensor("S-1", desde=hoy - timedelta(days=2))
+    lectura(sensor, datetime.now() - timedelta(minutes=10))
+    html = entrar(client, admin).get(reverse("reportes:panel_red")).content.decode()
+    assert "<strong>1</strong> de 1 transmitiendo" in html
+    assert "Días válidos · trimestre en curso" in html
+    assert "del trimestre" in html and "Meta" not in html
+    assert "data-reloj" in html and "sin transmitir" in html
+    assert "reloj-normal" in html
+    assert "Promedio de ayer" in html
+    assert "Hueco más largo en el último mes" in html
+    assert "<details" in html
+
+
+def test_el_reloj_parte_la_duracion_en_cifra_grande_y_complemento():
+    assert formato.duracion_partes(timedelta(minutes=12)) == ("12", "min")
+    assert formato.duracion_partes(timedelta(minutes=200)) == ("3 h", "20 min")
+    assert formato.duracion_partes(timedelta(days=2, hours=5)) == ("2 d", "5 h")
+
+
+# Trimestre en curso
+
+
+def test_los_trimestres_son_de_calendario():
+    assert limites_del_trimestre(date(2026, 10, 17)) == (date(2026, 10, 1), date(2026, 12, 31))
+    assert limites_del_trimestre(date(2026, 2, 28)) == (date(2026, 1, 1), date(2026, 3, 31))
+    assert limites_del_trimestre(date(2026, 6, 30)) == (date(2026, 4, 1), date(2026, 6, 30))
+
+
+def test_dias_validos_del_trimestre_hasta_ayer(db):
+    sensor = crear_sensor("S-1")
+    for dia in (1, 2, 3, 16):
+        dia_valido(sensor, date(2026, 10, dia))
+    dia_valido(sensor, date(2026, 10, 4), valido=False)
+    dia_valido(sensor, date(2026, 9, 30))  # trimestre anterior
+    trimestre = trimestre_en_curso(sensor.pk, date(2026, 10, 17))
+    assert (trimestre.dias_validos, trimestre.dias_transcurridos) == (4, 16)
+    assert trimestre.porcentaje == 25
+    assert (trimestre.minimo, trimestre.dias_del_trimestre) == (69, 92)
+    assert not trimestre.alcanza
+
+
+def test_el_porcentaje_del_trimestre_redondea_los_5_hacia_arriba(db):
+    sensor = crear_sensor("S-1")
+    for dia in range(1, 11):
+        dia_valido(sensor, date(2026, 10, dia))
+    assert trimestre_en_curso(sensor.pk, date(2026, 10, 17)).porcentaje == 63  # 10 de 16
+
+
+def test_el_primer_dia_del_trimestre_no_tiene_porcentaje(db):
+    sensor = crear_sensor("S-1")
+    assert trimestre_en_curso(sensor.pk, date(2026, 10, 1)).porcentaje is None

@@ -1,0 +1,62 @@
+{% with id_barras="barras-detalle" %}
+<div class="detalle-sensor" data-barras data-sensor="{{ detalle.sensor.pk }}">
+  <div class="detalle-graficas">
+    {% for grafica in detalle.barras %}
+    <section class="tarjeta grafica-barras">
+      <div class="encabezado-reporte">
+        <h3>{{ grafica.etiqueta }} por hora · <span class="sensor-nombre-mono">{{ detalle.sensor.nombre_corto }}</span></h3>
+        <span class="nota">{% if detalle.colonia %}{{ detalle.municipio }} · {{ detalle.colonia }}{% endif %}</span>
+      </div>
+      <div class="grafica-lienzo grafica-lienzo-barras">
+        <canvas data-variable="{{ grafica.variable }}" role="img" aria-label="Promedio de cada hora de {{ grafica.etiqueta }} de {{ detalle.sensor.nombre_corto }}"></canvas>
+      </div>
+      <p class="nota">
+        Horas locales, 00 a 23; las horas no válidas quedan vacías.
+        {% if grafica.limite %}La línea punteada es el límite de 24 h ({{ grafica.limite|floatformat:0 }} µg/m³), solo como referencia: la norma compara el promedio del día, no cada hora. Las barras por encima van en rojizo.{% endif %}
+        {% if grafica.promedio is not None %}La línea continua es el promedio de 24 h ({{ grafica.promedio }} µg/m³).{% else %}Promedio de 24 h: datos insuficientes.{% endif %}
+      </p>
+    </section>
+    {% endfor %}
+  </div>
+
+  <div class="detalle-lateral">
+    <section class="tarjeta promedios-dia" aria-labelledby="titulo-promedios-dia">
+      <h3 id="titulo-promedios-dia">Promedios del día · <span class="sensor-nombre-mono">{{ detalle.sensor.nombre_corto }}</span></h3>
+      <ul class="lista-promedios">
+        {% for promedio in detalle.promedios %}
+        <li>
+          <div>
+            <strong>{{ promedio.etiqueta }}</strong>
+            <span>{% if promedio.se_compara %}Se compara contra la norma{% else %}Sin clasificar{% endif %}</span>
+          </div>
+          <div class="lista-promedios-valor">
+            {% if promedio.resultado.valido %}<strong>{{ promedio.resultado.promedio_entero }}</strong> <small>{{ promedio.unidad }}</small>{% else %}<em>datos insuficientes</em>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="tarjeta observaciones" aria-labelledby="titulo-observaciones">
+      <h3 id="titulo-observaciones">Observaciones</h3>
+      <div class="casillero" tabindex="0" aria-label="Observaciones de {{ detalle.sensor.nombre_corto }}">
+        {% if detalle.observaciones %}
+        <p class="casillero-seccion">Periodos sin transmitir</p>
+        <ul>
+          {% for periodo in detalle.observaciones %}
+          <li class="observacion">
+            <span class="observacion-hora">{{ periodo.desde|date:"H:i" }} a {{ periodo.hasta|date:"H:i" }}</span>
+            <span>Sin transmitir</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="nota">Sin observaciones en este día.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  {{ detalle.barras|json_script:id_barras }}
+</div>
+{% endwith %}

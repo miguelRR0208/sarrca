@@ -126,6 +126,11 @@ SARRCA_VENTANA_INTENTOS_MIN = 15
 SARRCA_PAUSA_ACCESO_MIN = 15
 SARRCA_INACTIVIDAD_MAX_SEG = 2 * 60 * 60
 # Proxies de confianza delante de la web (Caddy = 1). Con 0 se usa la IP de la conexión.
+# Cada cuántos minutos pasa el sondeo a la nube, y el ciclo de medición que se supone para un
+# sensor cuya última lectura no dice su intervalo.
+SARRCA_SONDEO_MIN = int(os.environ.get("SARRCA_SONDEO_MIN", "5"))
+SARRCA_CICLO_SENSOR_MIN = int(os.environ.get("SARRCA_CICLO_SENSOR_MIN", "29"))
+
 SARRCA_PROXIES_CONFIABLES = int(os.environ.get("SARRCA_PROXIES_CONFIABLES", "0"))
 
 # Las 2 h las decide el middleware; la cookie vive más, solo como margen.

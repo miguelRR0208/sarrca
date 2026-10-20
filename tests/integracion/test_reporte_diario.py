@@ -50,13 +50,14 @@ def test_el_reporte_se_arma_con_los_datos_del_momento(cliente):
     dia_completo(sensor, DIA, pm25=10.0, horas=range(17))
     calcular(CIERRE)
     cerrar_dia(ahora=CIERRE)
-    assert "datos insuficientes" in reporte(cliente, sensor).content.decode()
+    assert "Faltan 1 para 18" in reporte(cliente, sensor).content.decode()
     # Llega tarde la hora 17: al volver a abrir el reporte ya tiene el promedio.
     inicio = datetime.combine(DIA, datetime.min.time()).replace(hour=17)
     llega(sensor, inicio.replace(minute=5), pm25=10.0)
     llega(sensor, inicio.replace(minute=35), pm25=10.0)
     calcular(CIERRE + timedelta(hours=1))
-    assert "10 (18 h)" in reporte(cliente, sensor).content.decode()
+    html = reporte(cliente, sensor).content.decode()
+    assert "18 de 24 h" in html and "<strong>10</strong>" in html
 
 
 def test_la_grafica_y_los_periodos_salen_de_las_mismas_lecturas(cliente):
@@ -65,8 +66,11 @@ def test_la_grafica_y_los_periodos_salen_de_las_mismas_lecturas(cliente):
     for paso in range(7):
         llega(sensor, inicio + timedelta(minutes=10 + 30 * paso), pm25=8.0)
     calcular(CIERRE)
-    html = reporte(cliente, sensor).content.decode()
     contexto = reporte(cliente, sensor).context["reporte"]
     serie = next(g for g in contexto.graficas if g["variable"] == "pm25")["series"][0]
     assert len(serie["puntos"]) == 7
-    assert "G4 sin transmitir de 03:10 a 23:59" in html
+    # Los periodos van en las observaciones del detalle del sensor.
+    detalle = cliente.get(
+        reverse("reportes:diario_sensor"), {"fecha": DIA.isoformat(), "sensor": sensor.pk}
+    ).content.decode()
+    assert "03:10 a 23:59" in detalle

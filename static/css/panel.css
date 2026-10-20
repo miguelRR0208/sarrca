@@ -22,15 +22,6 @@
 .encabezado-panel .subtitulo {
   max-width: 560px;
 }
-.sello-hora {
-  padding: 6px 12px;
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-  background: var(--superficie);
-  font-family: ui-monospace, monospace;
-  font-size: 13px;
-  color: var(--texto-medio);
-}
 .titulo-seccion {
   margin: 0;
   font-size: 18px;
@@ -45,11 +36,145 @@
   color: var(--texto-suave);
 }
 
+/* Franja de días válidos del trimestre: tarjeta blanca con el porcentaje en una insignia, para
+   que se lea como dato y no como parte de la descripción de arriba. Verde pleno si llega al 75 %
+   que pide el trimestre; verde desvanecido si todavía no. */
+.franja-validos {
+  --franja-color: #8fb5a8;
+  --franja-fondo: #eef4f1;
+  --franja-texto: #4d6b62;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: var(--superficie);
+  box-shadow: 0 6px 20px rgba(16, 48, 45, 0.1);
+}
+.franja-alcanza {
+  --franja-color: var(--verde);
+  --franja-fondo: var(--verde-claro);
+  --franja-texto: #12644d;
+}
+.franja-insignia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px 12px;
+  background: var(--franja-fondo);
+  border-right: 4px solid var(--franja-color);
+  color: var(--franja-texto);
+  text-align: center;
+}
+.franja-insignia strong {
+  font-size: 46px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.franja-insignia small {
+  margin-left: 2px;
+  font-size: 22px;
+}
+.franja-insignia span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--franja-color);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.franja-cuerpo {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px 24px;
+}
+.franja-etiqueta {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--franja-texto);
+}
+.franja-texto {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+  color: var(--texto);
+}
+.franja-texto strong:first-child {
+  font-family: ui-monospace, monospace;
+}
+.franja-barra {
+  position: relative;
+  height: 14px;
+  margin: 4px 0 18px;
+  border-radius: 7px;
+  background: var(--borde-tenue);
+}
+.franja-barra-relleno {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--franja-fondo), var(--franja-color) 70%);
+}
+.franja-barra-meta {
+  position: absolute;
+  top: -4px;
+  left: 75%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--texto-medio);
+  white-space: nowrap;
+}
+.franja-barra-meta i {
+  width: 3px;
+  height: 22px;
+  margin-bottom: 2px;
+  border-radius: 2px;
+  background: var(--resumen-fondo);
+}
+.franja-necesita {
+  margin: 0;
+  font-size: 13px;
+  color: var(--texto-medio);
+}
+.franja-leyendas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+.franja-leyendas li::before {
+  content: "·";
+  margin-right: 6px;
+  font-weight: 700;
+  color: var(--franja-color);
+}
+
+/* El resumen oscuro y, al lado, el reloj del sensor elegido */
+.fila-resumen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 20px;
+  align-items: stretch;
+}
+
 /* Resumen de la red */
 .resumen-red {
   display: grid;
-  grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  align-items: center;
   padding: 24px 28px;
   border-radius: 14px;
   background: var(--resumen-fondo);
@@ -69,60 +194,151 @@
   margin-right: 6px;
   color: #ffffff;
 }
-.resumen-dato {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-left: 20px;
-  border-left: 1px solid rgba(255, 255, 255, 0.15);
-}
-.resumen-numero {
-  font-size: 30px;
-  line-height: 1.1;
-}
-.resumen-nota {
-  font-size: 12px;
-  color: #c3d6d1;
-}
-.barra-meta {
-  position: relative;
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.2);
-}
-.barra-meta span {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: #4fd1a5;
-}
-.barra-meta i {
-  position: absolute;
-  top: -3px;
-  left: 85%;
-  width: 2px;
-  height: 12px;
-  background: #ffffff;
-}
-
-/* Mosaicos con el dibujo de cada sensor */
-.mosaicos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.mosaico {
+/* Reloj de «sin transmitir»: tarjeta aparte con un anillo que se llena hacia el corte */
+.reloj {
+  --reloj-color: var(--verde);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  width: 72px;
-  padding: 8px 4px 6px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--borde);
+  border-top: 5px solid var(--reloj-color);
+  border-radius: 14px;
+  background: var(--superficie);
+  box-shadow: 0 6px 20px rgba(16, 48, 45, 0.1);
+}
+.reloj-cerca {
+  --reloj-color: var(--ambar);
+}
+.reloj-pasado {
+  --reloj-color: var(--rojizo);
+}
+.reloj-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  align-self: stretch;
+}
+.reloj-encabezado .resumen-etiqueta {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  color: var(--texto);
+}
+.reloj-vivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+.reloj-vivo i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--reloj-color);
+  animation: reloj-latido 1.6s ease-in-out infinite;
+}
+@keyframes reloj-latido {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reloj-vivo i {
+    animation: none;
+  }
+}
+.reloj-anillo {
+  position: relative;
+  width: 150px;
+  height: 150px;
+}
+.reloj-anillo svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.reloj-pista,
+.reloj-avance {
+  fill: none;
+  stroke-width: 10;
+}
+.reloj-pista {
+  stroke: var(--borde-tenue);
+}
+.reloj-avance {
+  stroke: var(--reloj-color);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  transition: stroke-dashoffset 0.6s, stroke 0.3s;
+}
+.reloj-centro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.reloj-centro strong {
+  font-size: 40px;
+  line-height: 1;
+  color: var(--reloj-color);
+  font-variant-numeric: tabular-nums;
+}
+.reloj-centro span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texto-medio);
+}
+.reloj-texto {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.reloj-corte {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+/* Mosaicos con el dibujo de cada sensor */
+/* Los mosaicos se reparten a lo ancho del bloque */
+.mosaicos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px 16px;
+}
+.mosaico {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 8px 12px;
   border: 2px solid transparent;
   border-radius: 10px;
   color: #d6e4e0;
   text-decoration: none;
   transition: background 0.15s, transform 0.15s;
+}
+/* Separador tenue entre mosaicos */
+.mosaico + .mosaico::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: -9px;
+  width: 1px;
+  background: rgba(169, 195, 189, 0.3);
 }
 .mosaico:hover,
 .mosaico:focus-visible {
@@ -135,12 +351,27 @@
   color: #ffffff;
 }
 .mosaico-nombre {
+  margin-top: 4px;
   font-family: ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 600;
+}
+.mosaico-estado {
   font-size: 12px;
+  font-weight: 600;
+}
+.mosaico-estado-transmitiendo {
+  color: #4fd1a5;
+}
+.mosaico-estado-fuera_de_operacion {
+  color: #f0a184;
+}
+.mosaico-estado-sin_lecturas {
+  color: #a9c3bd;
 }
 .dibujo-sensor {
-  width: 40px;
-  height: 50px;
+  width: 56px;
+  height: 70px;
   fill: none;
   stroke-width: 2.5;
   stroke-linecap: round;
@@ -177,6 +408,51 @@
 .dibujo-sin_lecturas .dibujo-pantalla,
 .dibujo-sin_lecturas .dibujo-rejilla {
   stroke: #7d938e;
+}
+
+/* Lista de sensores plegable */
+.plegable-sensores {
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+.barra-plegable {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-radius: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.barra-plegable::-webkit-details-marker {
+  display: none;
+}
+.barra-plegable:hover {
+  background: var(--primario-claro);
+}
+.barra-plegable-titulo {
+  font-size: 18px;
+  font-weight: 600;
+}
+.barra-plegable-nota {
+  flex: 1;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+.barra-plegable-flecha {
+  color: var(--primario-oscuro);
+  transition: transform 0.15s;
+}
+.plegable-sensores[open] > .barra-plegable {
+  border-bottom: 1px solid var(--borde-tenue);
+  border-radius: 14px 14px 0 0;
+}
+.plegable-sensores[open] .barra-plegable-flecha {
+  transform: rotate(180deg);
+}
+.plegable-sensores > .cuerpo-panel {
+  padding: 18px 20px 20px;
 }
 
 /* Lista de sensores y ficha del elegido */
@@ -264,12 +540,12 @@
   align-items: flex-end;
   text-align: right;
 }
-.tarjeta-ultima strong {
-  font-family: ui-monospace, monospace;
-}
 .hace {
   font-size: 12px;
   font-weight: 600;
+}
+.tarjeta-ultima .hace {
+  font-size: 15px;
 }
 .hace-transmitiendo {
   color: var(--verde);
@@ -277,15 +553,11 @@
 .hace-fuera_de_operacion {
   color: var(--rojizo);
 }
-.tarjeta-particulas {
-  margin: 0;
-  font-size: 13px;
-  color: var(--texto-medio);
-}
 .tarjeta-pie {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
   color: var(--texto-suave);
 }
 
@@ -339,11 +611,12 @@
 }
 .dia {
   display: block;
-  height: 16px;
+  height: 22px;
   border-radius: 3px;
 }
-.continuidad-grande .dia {
-  height: 24px;
+/* Un respiro antes de cada bloque de 7 días, contando desde hoy hacia atrás. */
+.continuidad .dia:nth-last-child(7n):not(:first-child) {
+  margin-left: 4px;
 }
 .dia-valido {
   background: var(--verde);
@@ -390,6 +663,16 @@
   font-family: ui-monospace, monospace;
   font-size: 30px;
 }
+/* Fondo gris suave para separar los bloques de la ficha del sensor elegido */
+.caja-suave {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--fondo);
+}
+.caja-suave .elegido-particulas div,
+.caja-suave.elegido-cifras > div {
+  background: var(--superficie);
+}
 .caja-ultima {
   display: flex;
   flex-direction: column;
@@ -401,6 +684,26 @@
 .caja-ultima strong {
   font-family: ui-monospace, monospace;
   font-size: 22px;
+}
+.ultima-valores {
+  display: flex;
+  gap: 24px;
+  margin: 8px 0 0;
+}
+.ultima-valores dt {
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+.ultima-valores dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.ultima-valores small,
+.cifra-doble small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--texto-suave);
 }
 .elegido-subtitulo {
   margin: 0 0 8px;
@@ -464,21 +767,27 @@
   font-size: 13px;
   font-weight: 400;
 }
-.elegido-cifras strong {
+.elegido-cifras > div > strong {
   display: block;
   font-size: 22px;
 }
+.cifra-doble {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.cifra-doble strong {
+  font-size: 18px;
+}
+.cifra-doble em {
+  font-size: 12px;
+}
 
 @media (max-width: 1000px) {
-  .resumen-red {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .resumen-principal {
-    grid-column: 1 / -1;
-  }
-  .resumen-dato:nth-child(2) {
-    padding-left: 0;
-    border-left: 0;
+  .fila-resumen {
+    grid-template-columns: 1fr;
   }
   .cuerpo-panel {
     grid-template-columns: 1fr;
@@ -491,12 +800,14 @@
 
 @media (max-width: 600px) {
   .resumen-red {
-    grid-template-columns: 1fr;
     padding: 20px;
   }
-  .resumen-dato {
-    padding-left: 0;
-    border-left: 0;
+  .franja-validos {
+    grid-template-columns: 1fr;
+  }
+  .franja-insignia {
+    border-right: 0;
+    border-bottom: 4px solid var(--franja-color);
   }
   .resumen-cifra strong {
     font-size: 44px;

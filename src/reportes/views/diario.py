@@ -3,12 +3,13 @@
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+from django.views.decorators.http import require_GET
 
 from cuentas.models import Rol
 from cuentas.permisos import rol_requerido
-from reportes.reporte_diario import armar_reporte_diario
+from reportes.reporte_diario import armar_reporte_diario, detalle_del_sensor
 from sensores.models import EstadoSensor, Sensor
 
 
@@ -50,3 +51,14 @@ def reporte_diario(request):
         "dia_siguiente": _enlace(dia + timedelta(days=1), elegidos) if dia < ahora.date() else None,
     }
     return render(request, "reportes/diario.html", contexto)
+
+
+@rol_requerido(Rol.ADMINISTRADOR)
+@require_GET
+def detalle_sensor(request):
+    """El día de un sensor: lo que se abre al elegir su fila en la tabla (HTMX)."""
+    ahora = timezone.now()
+    dia = dia_pedido(request.GET.get("fecha"), ahora.date())
+    sensor = get_object_or_404(Sensor, pk=request.GET.get("sensor") or 0)
+    contexto = {"detalle": detalle_del_sensor(sensor, dia, ahora)}
+    return render(request, "reportes/_detalle_sensor.html", contexto)

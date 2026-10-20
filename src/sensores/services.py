@@ -48,6 +48,10 @@ def responsables_disponibles():
     )
 
 
+def _coordenada(texto: str | None) -> Decimal | None:
+    return Decimal(texto) if texto else None
+
+
 def inicio_del_dia(fecha: date) -> datetime:
     return datetime.combine(fecha, time.min)
 
@@ -201,8 +205,8 @@ def confirmar_alta(
             sensor=sensor,
             colonia=colonia,
             direccion=datos["direccion"],
-            latitud=Decimal(datos["latitud"]),
-            longitud=Decimal(datos["longitud"]),
+            latitud=_coordenada(datos.get("latitud")),
+            longitud=_coordenada(datos.get("longitud")),
             vigente_desde=_desde_sin_traslape(inicio, sensor.ubicaciones.all()),
             registrada_por=administrador,
         )

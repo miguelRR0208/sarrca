@@ -46,6 +46,19 @@ def duracion(tiempo: timedelta) -> str:
     return f"{minutos} min"
 
 
+def duracion_partes(tiempo: timedelta) -> tuple[str, str]:
+    """Para el reloj del panel, una cifra grande y su complemento: («12», «min»), («3 h», «20 min»),
+    («2 d», «5 h»)."""
+    minutos = int(tiempo.total_seconds() // 60)
+    dias, minutos = divmod(minutos, 24 * 60)
+    horas, minutos = divmod(minutos, 60)
+    if dias:
+        return f"{dias} d", f"{horas} h"
+    if horas:
+        return f"{horas} h", f"{minutos} min"
+    return str(minutos), "min"
+
+
 def duracion_larga(tiempo: timedelta) -> str:
     """Para huecos: «12 días», «1 día», o en horas y minutos si no llega a un día."""
     dias = tiempo.days

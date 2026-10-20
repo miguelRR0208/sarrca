@@ -36,7 +36,6 @@
   --primario-claro: #e3efec;
   --aviso-fondo: #fff1d6;
   --aviso-texto: #6b4500;
-  --pie: #eef1ef;
 }
 
 * {
@@ -147,24 +146,6 @@ a {
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-
-/* Pie con la leyenda de datos no oficiales */
-.pie {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  padding: 14px 28px;
-  background: var(--pie);
-  border-top: 1px solid var(--borde);
-  font-size: 13px;
-  color: var(--texto-medio);
-}
-.pie-leyenda {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 /* Piezas comunes */

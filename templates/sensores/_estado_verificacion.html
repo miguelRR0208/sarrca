@@ -12,6 +12,7 @@
 {% elif sin_atender %}
   <h2 class="titulo-seccion">El proceso de fondo no responde</h2>
   <p>Nadie ha tomado la verificación en un minuto. Avisa al equipo técnico; cuando el proceso de fondo vuelva, la verificación seguirá en pie.</p>
+  <p class="nota">Revisado a las {{ revisado_en|date:"H:i:s" }}.</p>
   <div class="acciones">
     <a class="boton" href="{% url 'sensores:estado_verificacion' verificacion.pk %}">Volver a revisar</a>
   </div>
@@ -55,7 +56,7 @@
     <dt>Responsable</dt><dd>{{ responsable.nombre }}{% if responsable.estado == 'por_validar' %} · su cuenta quedará validada{% endif %}</dd>
     <dt>Colonia</dt><dd>{{ colonia.nombre }} ({{ colonia.municipio }})</dd>
     <dt>Dirección</dt><dd>{{ datos.direccion }}</dd>
-    <dt>Coordenadas</dt><dd>{{ datos.latitud }}, {{ datos.longitud }}</dd>
+    {% if datos.latitud %}<dt>Coordenadas</dt><dd>{{ datos.latitud }}, {{ datos.longitud }}</dd>{% endif %}
     <dt>Traer lecturas desde</dt><dd>{{ lecturas_desde|date:"d/m/Y" }}</dd>
     <dt>Última lectura en la nube</dt>
     <dd>

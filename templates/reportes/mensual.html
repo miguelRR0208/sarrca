@@ -36,53 +36,68 @@
   <button type="submit" class="boton boton-primario">Ver reporte</button>
 </form>
 
-<section class="tarjeta" aria-labelledby="titulo-mes">
-  <div class="encabezado-reporte">
-    <h2 id="titulo-mes">Reporte mensual · {{ titulo_mes }}</h2>
-    <span class="nota">Hora local</span>
+<section class="tarjeta portada-mes" aria-labelledby="titulo-mes">
+  <div class="portada-encabezado">
+    <div>
+      <span class="portada-etiqueta">Reporte mensual</span>
+      <h2 id="titulo-mes" class="portada-titulo">{{ titulo_mes|capfirst }}</h2>
+      <p class="portada-resumen">
+        {{ elegidos|length }} sensor{{ elegidos|length|pluralize:"es" }}.
+        {% if limites %}Límites de la NOM-025 vigentes al {{ ultimo_dia|date:"d/m/Y" }}:{% for fila in limites %} <strong>{{ fila.etiqueta }}</strong> {% if fila.dia %}{{ fila.dia.valor|floatformat:0 }} en 24 h{% endif %}{% if fila.dia and fila.anual %} · {% endif %}{% if fila.anual %}{{ fila.anual.valor|floatformat:0 }} anual{% endif %}{% if not forloop.last %};{% endif %}{% endfor %} µg/m³.{% else %}La NOM-025 todavía no regía en este mes.{% endif %}
+      </p>
+      <div class="pastillas">
+        {% if en_curso %}<span class="pastilla pastilla-parcial">Parcial · {% if datos_hasta %}datos hasta el día {{ datos_hasta.day }}{% else %}todavía no cierra ningún día{% endif %}</span>{% endif %}
+        {% if actualizando %}<span class="pastilla pastilla-actualizando">Actualizando: llegaron lecturas que se están calculando</span>{% endif %}
+      </div>
+    </div>
+    <div class="navegacion-dias">
+      <a class="boton" href="{{ mes_anterior }}">Mes anterior</a>
+      {% if mes_siguiente %}<a class="boton" href="{{ mes_siguiente }}">Mes siguiente</a>{% endif %}
+    </div>
   </div>
-
-  {% if en_curso %}
-  <p class="aviso">Mes en curso: {% if datos_hasta %}datos hasta el día {{ datos_hasta.day }}{% else %}todavía no cierra ningún día{% endif %}. Los valores son parciales.</p>
-  {% endif %}
-  {% if actualizando %}
-  <p class="aviso">Actualizando: llegaron lecturas de este mes que todavía se están calculando.</p>
-  {% endif %}
 
   {% if not laminas %}
   <p class="aviso">Ningún sensor elegido tiene lecturas en este mes.</p>
   {% else %}
   <div class="tabla-desplazable">
-    <table class="tabla">
-      <caption>Promedio mensual (promedio de los días válidos)</caption>
+    <table class="tabla tabla-sensores tabla-mes">
       <thead>
         <tr>
-          <th scope="col">Variable</th>
-          {% for sensor in elegidos %}<th scope="col">{{ sensor.nombre_corto }}</th>{% endfor %}
+          <th scope="col">Sensor</th>
+          {% for etiqueta, variable in con_limite %}
+          <th scope="col" class="col-horas">Días válidos {{ etiqueta }}</th>
+          <th scope="col">{{ etiqueta }}, promedio del mes</th>
+          <th scope="col" class="col-excedencias">Excedencias {{ etiqueta }}</th>
+          {% endfor %}
         </tr>
       </thead>
       <tbody>
-        {% for fila in filas_promedio %}
+        {% for fila in filas_sensor %}
         <tr>
-          <th scope="row">{{ fila.etiqueta }}</th>
-          {% for celda in fila.celdas %}<td{% if celda.resultado.promedio_entero is None %} class="sin-dato"{% endif %}>{{ celda.texto }}</td>{% endfor %}
-        </tr>
-        {% endfor %}
-        <tr>
-          <th scope="row">Días con medición</th>
-          {% for dias in dias_con_medicion %}<td>{{ dias }}</td>{% endfor %}
-        </tr>
-        {% for fila in filas_limite %}
-        <tr>
-          <th scope="row">Días válidos de {{ fila.etiqueta }}</th>
-          {% for dias in fila.dias_validos %}<td>{{ dias }}</td>{% endfor %}
-        </tr>
-        {% endfor %}
-        {% for fila in filas_limite %}
-        <tr>
-          <th scope="row">Días con excedencia de {{ fila.etiqueta }}</th>
-          {% for excedencia in fila.excedencias %}
-          <td>{{ excedencia.cuantas }}{% if excedencia.cuantas %}<span class="nota-celda">{{ excedencia.cuales }}</span>{% endif %}</td>
+          <th scope="row">
+            <span class="sensor-nombre"><i class="muestra-color" style="background: {{ fila.color }}"></i>{{ fila.sensor.nombre_corto }}</span>
+            <span class="sensor-colonia">{% if fila.colonia %}{{ fila.municipio }} · {{ fila.colonia }}{% else %}Sin colonia{% endif %}</span>
+            <span class="sensor-colonia">{{ fila.dias_con_medicion }} días con medición</span>
+          </th>
+          {% for variable in fila.variables %}
+          <td class="col-horas">
+            <span class="horas-cifra">{{ variable.dias_validos }} de {{ dias_del_mes }}</span>
+            <span class="dias-barra" aria-hidden="true"><span style="width: {{ variable.porcentaje }}%"></span></span>
+          </td>
+          <td class="celda-promedio">
+            <div class="promedio-linea">
+              <strong>{% if variable.resultado.promedio_entero is not None %}{{ variable.resultado.promedio_entero }}{% else %}—{% endif %}</strong>
+              <span class="promedio-estado">{% if variable.resultado.promedio_entero is not None %}µg/m³ · informativo{% else %}Sin días válidos{% endif %}</span>
+            </div>
+          </td>
+          <td class="col-excedencias">
+            {% if variable.excedencias %}
+            <span class="pastilla pastilla-excedencia">{{ variable.excedencias|length }}</span>
+            <span class="nota-celda">{{ variable.texto_excedencias }}</span>
+            {% else %}
+            <span class="pastilla pastilla-cero">0</span>
+            {% endif %}
+          </td>
           {% endfor %}
         </tr>
         {% endfor %}
@@ -90,25 +105,51 @@
     </table>
   </div>
 
-  {% if limites %}
   <div class="tabla-desplazable">
-    <table class="tabla tabla-limites">
-      <caption>Límites de la NOM-025 vigentes al {{ ultimo_dia|date:"d/m/Y" }}, sin veredicto</caption>
-      <thead><tr><th scope="col">Contaminante</th><th scope="col">24 horas</th><th scope="col">Anual</th></tr></thead>
+    <table class="tabla tabla-otras">
+      <caption>Otras variables, promedio del mes (sin clasificar)</caption>
+      <thead>
+        <tr><th scope="col">Sensor</th>{% for etiqueta in otras_etiquetas %}<th scope="col">{{ etiqueta }}</th>{% endfor %}</tr>
+      </thead>
       <tbody>
-        {% for fila in limites %}
+        {% for fila in filas_sensor %}
         <tr>
-          <th scope="row">{{ fila.etiqueta }}</th>
-          <td>{% if fila.dia %}{{ fila.dia.valor|floatformat:0 }} {{ fila.dia.unidad }}{% else %}—{% endif %}</td>
-          <td>{% if fila.anual %}{{ fila.anual.valor|floatformat:0 }} {{ fila.anual.unidad }}{% else %}—{% endif %}</td>
+          <th scope="row"><span class="sensor-nombre"><i class="muestra-color" style="background: {{ fila.color }}"></i>{{ fila.sensor.nombre_corto }}</span></th>
+          {% for celda in fila.otras %}<td{% if celda.resultado.promedio_entero is None %} class="sin-dato"{% endif %}>{{ celda.texto }}</td>{% endfor %}
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}
-  <p class="nota">La NOM-025 todavía no regía en este mes: no hay límites con qué compararlo.</p>
-  {% endif %}
+
+  <div class="calendario-mes">
+    <h3 class="titulo-periodos">Cada día del mes</h3>
+    {% for fila in filas_sensor %}
+    <div class="calendario-fila">
+      <span class="sensor-nombre"><i class="muestra-color" style="background: {{ fila.color }}"></i>{{ fila.sensor.nombre_corto }}</span>
+      <ol class="calendario-dias" aria-label="Días de {{ fila.sensor.nombre_corto }}">
+        {% for dia in fila.calendario %}
+        <li>
+          {% if dia.con_lecturas %}
+          <a class="dia-mes dia-mes-{{ dia.estado }}" href="#lamina-{{ dia.fecha|date:'Ymd' }}" title="{{ dia.fecha|date:'d/m/Y' }} · {{ dia.etiqueta }} · ver su lámina">{{ dia.fecha.day }}</a>
+          {% else %}
+          <span class="dia-mes dia-mes-{{ dia.estado }}" title="{{ dia.fecha|date:'d/m/Y' }} · {{ dia.etiqueta }}">{{ dia.fecha.day }}</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+    {% endfor %}
+    <ul class="leyenda-continuidad">
+      <li><i class="dia-mes dia-mes-valido"></i>Día válido</li>
+      <li><i class="dia-mes dia-mes-excedencia"></i>Excedencia (PM2.5 o PM10)</li>
+      <li><i class="dia-mes dia-mes-incompleto"></i>Incompleto</li>
+      <li><i class="dia-mes dia-mes-sin_lecturas"></i>Sin lecturas</li>
+      <li><i class="dia-mes dia-mes-en_curso"></i>Hoy, en curso</li>
+    </ul>
+    <p class="nota">Un día es válido con 18 horas válidas de PM2.5. Elige un día con lecturas para ir a su lámina.</p>
+  </div>
+
   <p class="nota">La norma no fija un límite mensual: el promedio del mes es informativo. Cada día se compara con el límite de 24 h vigente en su fecha; una excedencia no significa incumplir la norma.</p>
   {% endif %}
 </section>
@@ -117,7 +158,7 @@
 <h2 class="titulo-laminas">Una lámina por día</h2>
 {% url 'reportes:lamina' as url_lamina %}
 {% for lamina in laminas %}
-<section class="tarjeta lamina-pendiente" hx-get="{{ url_lamina }}{{ lamina.url }}" hx-trigger="revealed" hx-swap="outerHTML">
+<section class="tarjeta lamina-pendiente" id="lamina-{{ lamina.dia|date:'Ymd' }}" hx-get="{{ url_lamina }}{{ lamina.url }}" hx-trigger="revealed" hx-swap="outerHTML">
   Cargando el {{ lamina.dia|date:"d/m/Y" }}…
 </section>
 {% endfor %}

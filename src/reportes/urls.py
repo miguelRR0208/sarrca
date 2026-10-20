@@ -9,6 +9,7 @@ app_name = "reportes"
 urlpatterns = [
     path("", panel.panel_red, name="panel_red"),
     path("reportes/diario/", diario.reporte_diario, name="diario"),
+    path("reportes/diario/sensor/", diario.detalle_sensor, name="diario_sensor"),
     path("reportes/mensual/", mensual.reporte_mensual, name="mensual"),
     path("reportes/mensual/lamina/", mensual.lamina, name="lamina"),
 ]

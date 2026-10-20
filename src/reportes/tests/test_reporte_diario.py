@@ -7,7 +7,12 @@ from django.urls import reverse
 from calculo.models import EstadoCalculo, Periodo, ValorCalculado
 from cuentas.services import crear_administrador
 from lecturas.models import Lectura
-from reportes.reporte_diario import armar_reporte_diario, periodos_sin_transmitir
+from reportes.reporte_diario import (
+    armar_reporte_diario,
+    colores_de,
+    detalle_del_sensor,
+    periodos_sin_transmitir,
+)
 from reportes.views.diario import dia_pedido
 from sensores.models import Sensor
 
@@ -228,9 +233,10 @@ def test_la_pagina_muestra_tabla_marca_y_periodos(cliente, g3, g4):
         reverse("reportes:diario"), {"fecha": dia.isoformat(), "sensores": [g3.pk, g4.pk]}
     )
     html = respuesta.content.decode()
-    assert "40 (20 h)" in html
-    assert "excedencia" in html
-    assert "G4 sin transmitir de 03:10 a 23:59" in html
+    assert "20 de 24 h" in html and "Día válido" in html
+    assert "<strong>40</strong>" in html and "Excedencia" in html
+    assert "Faltan 18 para 18" in html  # G4 no tiene horas válidas de PM2.5
+    assert 'hx-get="/reportes/diario/sensor/' in html
     assert "Día anterior" in html and "Día siguiente" in html
     assert "incumple" not in html.lower()
 
@@ -248,3 +254,65 @@ def test_solo_los_sensores_elegidos(cliente, g3, g4):
 def test_hoy_no_tiene_dia_siguiente(cliente, g3):
     respuesta = cliente.get(reverse("reportes:diario"), {"fecha": date.today().isoformat()})
     assert respuesta.context["dia_siguiente"] is None
+
+
+# Tabla por sensor
+
+
+def fila(reporte, sensor):
+    return next(f for f in reporte.filas if f.sensor.pk == sensor.pk)
+
+
+def test_cada_sensor_trae_sus_promedios_con_estado_y_barra(g3, g4):
+    lectura(g3, a_las(10))
+    horas_validas(g3, [30.0] * 20)  # límite de PM2.5 el 01/12/2025: 33 (año 3)
+    horas_validas(g4, [10.0] * 15)
+    reporte = armar_reporte_diario(DIA, [g3, g4], DESPUES)
+    pm25 = fila(reporte, g3).pm25
+    assert (pm25.horas, pm25.nota_horas, pm25.estado) == ("20 de 24 h", "Día válido", "dentro")
+    assert pm25.ancho_barra == 45  # 30 de 66
+    faltan = fila(reporte, g4).pm25
+    assert (faltan.nota_horas, faltan.estado, faltan.ancho_barra) == (
+        "Faltan 3 para 18",
+        "insuficiente",
+        0,
+    )
+
+
+def test_el_color_de_cada_sensor_no_depende_de_la_seleccion(g3, g4):
+    assert colores_de([g4])[g4.pk] == colores_de([g3, g4])[g4.pk]
+    assert colores_de([g3])[g3.pk] != colores_de([g4])[g4.pk]
+
+
+# Detalle de un sensor
+
+
+def test_el_detalle_trae_las_24_horas_promedios_y_periodos(g3):
+    lectura(g3, a_las(3, 10))
+    horas_validas(g3, [40.0] * 20)  # 00 a 19
+    detalle = detalle_del_sensor(g3, DIA, DESPUES)
+    pm25 = detalle.barras[0]
+    assert len(pm25["horas"]) == 24
+    assert pm25["horas"][0] == 40.0 and pm25["horas"][20] is None
+    assert pm25["limite"] == 33.0 and pm25["promedio"] == 40
+    assert detalle.barras[1]["promedio"] is None  # PM10 sin horas: datos insuficientes
+    assert [p.etiqueta for p in detalle.promedios] == ["PM2.5", "PM10", "PM1", "PM4", "CO2"]
+    assert [p.se_compara for p in detalle.promedios] == [True, True, False, False, False]
+    assert [str(p) for p in detalle.observaciones] == [
+        "G3 sin transmitir de 00:00 a 03:10",
+        "G3 sin transmitir de 03:10 a 23:59",
+    ]
+
+
+def test_la_pagina_del_detalle(cliente, g3):
+    dia = date.today() - timedelta(days=3)
+    lectura(g3, a_las(3, 10, dia=dia))
+    respuesta = cliente.get(
+        reverse("reportes:diario_sensor"), {"fecha": dia.isoformat(), "sensor": g3.pk}
+    )
+    html = respuesta.content.decode()
+    assert respuesta.status_code == 200
+    assert "<html" not in html
+    assert "PM2.5 por hora" in html and "PM10 por hora" in html
+    assert "Promedios del día" in html and "Observaciones" in html
+    assert "03:10 a 23:59" in html
