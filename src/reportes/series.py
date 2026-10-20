@@ -27,6 +27,15 @@ class VariableDeReporte:
     unidad: str
 
 
+# Un color por sensor, siempre el mismo: se asigna por el orden en que se registraron.
+COLORES_SENSOR = ("#0E5F58", "#B4651B", "#3D5A99", "#8E3B73", "#5B7A2A", "#8C3B2E", "#55615C")
+
+
+def color_del_sensor(posicion: int) -> str:
+    """`posicion` es el lugar del sensor entre todos, ordenados por registro (0, 1, 2…)."""
+    return COLORES_SENSOR[posicion % len(COLORES_SENSOR)]
+
+
 VARIABLES_REPORTE = (
     VariableDeReporte("pm1_0", "pm1", "PM1", "µg/m³"),
     VariableDeReporte("pm2_5", "pm25", "PM2.5", "µg/m³"),
@@ -69,16 +78,22 @@ def puntos_de_la_serie(lecturas: Iterable[LecturaDeSerie], campo: str) -> list[P
 
 def graficas_del_reporte(
     lecturas_por_sensor: Sequence[tuple[str, Sequence[LecturaDeSerie]]],
+    colores: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Una gráfica por variable del reporte, con una serie por sensor en el orden recibido.
 
     `lecturas_por_sensor` es una lista de (nombre corto, lecturas). Un sensor sin lecturas no
-    lleva serie.
+    lleva serie. `colores` da el color de cada sensor por su nombre; sin él, la gráfica elige.
     """
+    colores = colores or {}
     graficas = []
     for variable in VARIABLES_REPORTE:
         series = [
-            {"sensor": nombre, "puntos": puntos_de_la_serie(lecturas, variable.campo)}
+            {
+                "sensor": nombre,
+                "color": colores.get(nombre),
+                "puntos": puntos_de_la_serie(lecturas, variable.campo),
+            }
             for nombre, lecturas in lecturas_por_sensor
             if lecturas
         ]

@@ -38,10 +38,71 @@
   {% if dia_siguiente %}<a class="boton" href="{{ dia_siguiente }}">Día siguiente</a>{% endif %}
 </div>
 
-{% include "reportes/_lamina_diaria.html" %}
+{% include "reportes/_lamina_diaria.html" with diario=True %}
+
+{% if reporte.hay_lecturas %}
+<section class="tarjeta promedios-sensor" aria-labelledby="titulo-promedios">
+  <div class="encabezado-reporte">
+    <h2 id="titulo-promedios">Promedio de 24 horas por sensor</h2>
+    <span class="nota">
+      {% if reporte.limites %}Límite diario:{% for variable, limite in reporte.limites.items %} <strong>{% if variable == "pm2_5" %}PM2.5{% else %}PM10{% endif %} {{ limite.valor|floatformat:0 }}</strong>{% if not forloop.last %} ·{% endif %}{% endfor %} µg/m³.{% else %}La NOM-025 todavía no regía ese día.{% endif %} Elige un sensor para ver su día.
+    </span>
+  </div>
+
+  <div class="tabla-desplazable">
+    <table class="tabla tabla-sensores">
+      <thead>
+        <tr>
+          <th scope="col">Sensor</th>
+          <th scope="col" class="col-horas">Horas válidas PM2.5</th>
+          <th scope="col">PM2.5, promedio 24 h</th>
+          <th scope="col" class="col-horas">Horas válidas PM10</th>
+          <th scope="col">PM10, promedio 24 h</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% url 'reportes:diario_sensor' as url_detalle %}
+        {% for fila in reporte.filas %}
+        <tr class="fila-sensor" tabindex="0" data-sensor="{{ fila.sensor.pk }}"
+            hx-get="{{ url_detalle }}?fecha={{ reporte.dia|date:'Y-m-d' }}&amp;sensor={{ fila.sensor.pk }}"
+            hx-target="#detalle-sensor" hx-trigger="click, keyup[key=='Enter']"
+            aria-label="Ver el día de {{ fila.sensor.nombre_corto }}">
+          <th scope="row">
+            <span class="sensor-nombre"><i class="muestra-color" style="background: {{ fila.color }}"></i>{{ fila.sensor.nombre_corto }}</span>
+            <span class="sensor-colonia">{% if fila.colonia %}{{ fila.municipio }} · {{ fila.colonia }}{% else %}Sin colonia{% endif %}</span>
+          </th>
+          {% for promedio in fila.promedios %}
+          <td class="col-horas{% if not promedio.resultado.valido %} horas-faltan{% endif %}">
+            <span class="horas-cifra">{{ promedio.horas }}</span>
+            <span class="horas-nota">{{ promedio.nota_horas }}</span>
+          </td>
+          <td class="celda-promedio promedio-{{ promedio.estado }}">
+            <div class="promedio-linea">
+              <strong>{% if promedio.resultado.valido %}{{ promedio.resultado.promedio_entero }}{% else %}—{% endif %}</strong>
+              <span class="promedio-estado">{{ promedio.texto_estado }}</span>
+            </div>
+            {% if promedio.estado != "sin_limite" %}
+            <span class="promedio-barra" aria-hidden="true"><span style="width: {{ promedio.ancho_barra }}%"></span><i></i></span>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="nota">
+    La marca de excedencia dice que el promedio del día rebasó el límite de 24 horas. No significa que el sensor incumpla la norma: eso solo lo dice la evaluación anual. Un día con menos de 18 horas válidas no se evalúa. La barra termina en 2 veces el límite; la línea oscura marca el límite.
+  </p>
+</section>
+
+<div id="detalle-sensor" class="detalle-sensor-contenedor" aria-live="polite"></div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <script src="{% static 'js/graficas.js' %}"></script>
+<script src="{% static 'js/reporte_diario.js' %}"></script>
 {% endblock %}

@@ -19,3 +19,191 @@
   justify-content: center;
   color: var(--texto-suave);
 }
+
+/* Portada del mes */
+.portada-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px 24px;
+}
+.portada-etiqueta {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+.portada-titulo {
+  margin: 4px 0 6px;
+  font-size: 30px;
+  font-weight: 600;
+}
+.portada-resumen {
+  margin: 0;
+  max-width: 760px;
+  color: var(--texto-medio);
+}
+.pastillas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pastilla {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pastilla-parcial {
+  background: #fbefd6;
+  color: #8a5a06;
+}
+.pastilla-actualizando {
+  background: var(--primario-claro);
+  color: var(--primario-oscuro);
+}
+.pastilla-excedencia {
+  min-width: 28px;
+  justify-content: center;
+  background: #fbe3d8;
+  color: #9a3a17;
+  font-size: 14px;
+}
+.pastilla-cero {
+  min-width: 28px;
+  justify-content: center;
+  background: var(--borde-tenue);
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+.tabla-mes .celda-promedio {
+  min-width: 150px;
+}
+.tabla-mes .promedio-linea {
+  margin-bottom: 0;
+}
+.col-excedencias {
+  min-width: 120px;
+}
+.dias-barra {
+  display: block;
+  width: 90px;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--borde-tenue);
+}
+.dias-barra span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #1f8f6f;
+}
+.tabla-otras {
+  max-width: 640px;
+  caption-side: top;
+}
+.tabla-otras caption {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto-medio);
+}
+.tabla-otras .sensor-nombre {
+  font-size: 14px;
+}
+
+/* Calendario: un cuadro por día, con el mismo código de color que la continuidad del panel */
+.calendario-mes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.calendario-fila {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.calendario-fila .sensor-nombre {
+  font-size: 14px;
+}
+.calendario-dias {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dia-mes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: 5px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--texto-medio);
+}
+a.dia-mes:hover,
+a.dia-mes:focus-visible {
+  outline: 2px solid #10302d;
+  outline-offset: 1px;
+}
+.dia-mes-valido {
+  background: #1f8f6f;
+  color: #ffffff;
+}
+.dia-mes-excedencia {
+  background: #b4461f;
+  color: #ffffff;
+}
+.dia-mes-incompleto {
+  background: #d9a23a;
+  color: #3d2a05;
+}
+.dia-mes-sin_lecturas {
+  border: 1.5px solid #c7cfcb;
+  background: var(--superficie);
+}
+.dia-mes-en_curso {
+  background: #a8dcc9;
+  outline: 1.5px solid #10302d;
+  color: #10302d;
+}
+.dia-mes-por_venir {
+  border: 1.5px dashed var(--borde);
+  color: var(--texto-suave);
+}
+.calendario-mes .leyenda-continuidad .dia-mes {
+  width: 14px;
+  height: 14px;
+}
+.leyenda-continuidad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--texto-medio);
+}
+.leyenda-continuidad li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 600px) {
+  .calendario-fila {
+    grid-template-columns: 1fr;
+  }
+}

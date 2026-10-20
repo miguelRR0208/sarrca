@@ -82,8 +82,6 @@ def formulario(vecina, colonia, **cambios):
         "responsable": vecina.pk,
         "colonia": colonia.pk,
         "direccion": "Calle Hidalgo 123",
-        "latitud": "22.770900",
-        "longitud": "-102.583200",
     }
     datos.update(cambios)
     return datos
@@ -136,7 +134,6 @@ def test_un_segundo_clic_reutiliza_la_verificacion(cliente, vecina, colonia, cif
         ({"nombre_corto": "S-Perez"}, "nombre_corto", "responsable"),
         ({"nombre_corto": "Hidalgo"}, "nombre_corto", "dirección"),
         ({"lecturas_desde": "2099-01-01"}, "lecturas_desde", "futura"),
-        ({"latitud": "95"}, "latitud", ""),
         ({"direccion": ""}, "direccion", ""),
     ],
 )
@@ -231,6 +228,22 @@ def test_si_nadie_la_atiende_en_60_s_avisa(cliente, vecina, colonia, cifrador):
     assert "El proceso de fondo no responde" in respuesta.content.decode()
 
 
+def test_sin_atender_dice_a_que_hora_se_reviso(cliente, vecina, colonia, cifrador, monkeypatch):
+    _, verificacion = pedir_alta(cliente, vecina, colonia)
+    VerificacionSensor.objects.update(solicitada_en=datetime(2026, 10, 17, 10, 0, 0))
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 10, 17, 10, 1, 30))
+    assert "Revisado a las 10:01:30" in estado(cliente, verificacion).content.decode()
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 10, 17, 10, 2, 5))
+    assert "Revisado a las 10:02:05" in estado(cliente, verificacion, htmx=False).content.decode()
+
+
+def test_las_demas_pantallas_no_dicen_la_hora_de_revision(cliente, vecina, colonia, cifrador):
+    _, verificacion = pedir_alta(cliente, vecina, colonia)
+    assert "Revisado a las" not in estado(cliente, verificacion).content.decode()
+    lista(verificacion, cifrador)
+    assert "Revisado a las" not in estado(cliente, verificacion).content.decode()
+
+
 def test_mac_sin_datos_en_la_nube(cliente, vecina, colonia, cifrador):
     _, verificacion = pedir_alta(cliente, vecina, colonia)
     VerificacionSensor.objects.update(estado=EstadoVerificacion.SIN_DATOS)
@@ -238,10 +251,14 @@ def test_mac_sin_datos_en_la_nube(cliente, vecina, colonia, cifrador):
     assert "La nube no tiene datos de esa MAC" in respuesta.content.decode()
 
 
-def test_avisa_las_coordenadas_fuera_de_la_zona(cliente, vecina, colonia, cifrador):
-    _, verificacion = pedir_alta(cliente, vecina, colonia, latitud="21.881800")
+def test_el_alta_no_pide_coordenadas(cliente, vecina, colonia, cifrador):
+    assert "Latitud" not in cliente.get(URL_NUEVO).content.decode()
+    _, verificacion = pedir_alta(cliente, vecina, colonia)
+    assert "latitud" not in verificacion.datos_alta
     lista(verificacion, cifrador)
-    assert "fuera de Zacatecas y Guadalupe" in estado(cliente, verificacion).content.decode()
+    html = estado(cliente, verificacion).content.decode()
+    assert "Coordenadas" not in html
+    assert "fuera de Zacatecas y Guadalupe" not in html
 
 
 def test_avisa_si_la_nube_empieza_despues_de_la_fecha(cliente, vecina, colonia, cifrador):
@@ -275,6 +292,7 @@ def test_confirmar_guarda_todo_el_alta(cliente, vecina, colonia, cifrador, admin
 
     ubicacion = Ubicacion.objects.get(sensor=sensor)
     assert ubicacion.colonia == colonia
+    assert ubicacion.latitud is None and ubicacion.longitud is None
     assert ubicacion.vigente_desde == inicio
     assert ubicacion.vigente_hasta is None
     responsabilidad = Responsabilidad.objects.get(sensor=sensor)

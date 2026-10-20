@@ -54,7 +54,7 @@ flowchart LR
 
 - **web**: las pantallas, los permisos por rol, el alta de sensores y los reportes. La web **nunca** le habla a EzData; cuando das de alta un sensor solo deja una "verificación pendiente" en la base y el worker se encarga.
 - **worker**: un solo proceso con dos grupos de hilos, para que uno no frene al otro.
-  - *Recepción*: consulta la nube cada 15 min, baja el historial una vez al día (02:10), concilia los domingos y atiende las verificaciones de los sensores nuevos.
+  - *Recepción*: consulta la nube cada 5 min, pero a cada sensor solo cuando ya le toca una lectura nueva (y menos seguido si lleva horas sin transmitir), baja el historial una vez al día (02:10), concilia los domingos y atiende las verificaciones de los sensores nuevos.
   - *Cálculo*: cada minuto revisa qué horas hay que recalcular, y cierra la hora (a las hh+1:20), el día (00:30) y el mes (el día 1 a las 00:45).
 - **db**: los datos, y además es por donde se coordinan web y worker.
 
@@ -225,7 +225,7 @@ Necesitas Docker Desktop (o Docker con Compose) y, para correr las pruebas desde
 
 6. **Listo.** La web queda en http://127.0.0.1:8000/. Entra con la cuenta de Administradora, registra un sensor en **Sensores** y en unos segundos aparece el resumen para confirmarlo. Con `docker compose logs -f worker` ves qué está haciendo el proceso de fondo.
 
-Si cambias `SARRCA_FUENTE` en el `.env`, reinicia el worker: `docker compose up -d worker`.
+Si cambias `SARRCA_FUENTE`, `SARRCA_SONDEO_MIN` o `SARRCA_CICLO_SENSOR_MIN` en el `.env`, reinicia el worker: `docker compose up -d worker`.
 
 ### Pruebas
 

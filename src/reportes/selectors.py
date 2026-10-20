@@ -6,6 +6,7 @@ el proceso de fondo esté corriendo para decir qué sensor dejó de transmitir.
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -22,6 +23,7 @@ from lecturas.models import Lectura
 from sensores.models import EstadoSensor, Sensor, Ubicacion
 
 DIAS_DE_CONTINUIDAD = 30
+PORCION_TRIMESTRE_VALIDO = 0.75
 # Una hora cierra a los 20 minutos de la siguiente; antes de eso su valor es preliminar.
 CIERRE_DE_HORA = timedelta(hours=1, minutes=20)
 
@@ -74,6 +76,8 @@ class EstadoDeSensor:
     municipio: str | None
     estado: Estado
     ultima_lectura: datetime | None
+    ultima_pm25: float | None
+    ultima_pm10: float | None
     sin_lectura_desde: timedelta | None
     umbral: timedelta
     hora_cerrada: datetime
@@ -116,13 +120,62 @@ class EstadoDeLaRed:
     def fuera_de_operacion(self) -> list[EstadoDeSensor]:
         return self.con_estado(Estado.FUERA_DE_OPERACION)
 
+
+@dataclass(frozen=True, slots=True)
+class TrimestreEnCurso:
+    """Días válidos de un sensor en el trimestre de calendario en curso.
+
+    El trimestre es válido con el 75 % de sus días de calendario válidos, operara o no el sensor.
+    Aquí se cuentan solo los días ya terminados; hoy no entra.
+    """
+
+    inicio: date
+    fin: date
+    dias_validos: int
+    dias_transcurridos: int
+
     @property
-    def porcentaje_validos(self) -> int | None:
-        contados = sum(sensor.dias_contados for sensor in self.sensores)
-        if not contados:
+    def dias_del_trimestre(self) -> int:
+        return (self.fin - self.inicio).days + 1
+
+    @property
+    def minimo(self) -> int:
+        return math.ceil(PORCION_TRIMESTRE_VALIDO * self.dias_del_trimestre)
+
+    @property
+    def porcentaje(self) -> int | None:
+        if not self.dias_transcurridos:
             return None
-        validos = sum(sensor.dias_validos for sensor in self.sensores)
-        return round(100 * validos / contados)
+        # Con los 5 hacia arriba, como el resto de las cifras que se informan.
+        return math.floor(100 * self.dias_validos / self.dias_transcurridos + 0.5)
+
+    @property
+    def alcanza(self) -> bool:
+        return self.porcentaje is not None and self.porcentaje >= 100 * PORCION_TRIMESTRE_VALIDO
+
+
+def limites_del_trimestre(dia: date) -> tuple[date, date]:
+    primer_mes = 3 * ((dia.month - 1) // 3) + 1
+    inicio = date(dia.year, primer_mes, 1)
+    if primer_mes == 10:
+        siguiente = date(dia.year + 1, 1, 1)
+    else:
+        siguiente = date(dia.year, primer_mes + 3, 1)
+    return inicio, siguiente - timedelta(days=1)
+
+
+def trimestre_en_curso(sensor_id: int, hoy: date) -> TrimestreEnCurso:
+    """Los días válidos de PM2.5 del trimestre en curso, del primer día a ayer."""
+    inicio, fin = limites_del_trimestre(hoy)
+    validos = ValorCalculado.objects.filter(
+        sensor_id=sensor_id,
+        periodo=Periodo.DIA,
+        variable="pm25",
+        es_valido=True,
+        inicio__gte=datetime.combine(inicio, datetime.min.time()),
+        inicio__lt=datetime.combine(hoy, datetime.min.time()),
+    ).count()
+    return TrimestreEnCurso(inicio, fin, validos, (hoy - inicio).days)
 
 
 def ultima_hora_cerrada(ahora: datetime) -> datetime:
@@ -143,7 +196,7 @@ def _ultimas_lecturas(ids: list[int]) -> dict[int, Lectura]:
     )
     filas = Lectura.objects.filter(
         sensor_id__in=ids, hora__in=[fila["hora"] for fila in ultimas]
-    ).only("sensor_id", "hora", "intervalo_s")
+    ).only("sensor_id", "hora", "intervalo_s", "pm2_5", "pm10_0")
     por_sensor: dict[int, Lectura] = {}
     for lectura in sorted(filas, key=lambda lectura: (lectura.hora, lectura.pk)):
         por_sensor[lectura.sensor_id] = lectura
@@ -253,6 +306,8 @@ def estado_red(ahora: datetime) -> EstadoDeLaRed:
                 municipio=municipio,
                 estado=estado,
                 ultima_lectura=ultima.hora if ultima else None,
+                ultima_pm25=ultima.pm2_5 if ultima else None,
+                ultima_pm10=ultima.pm10_0 if ultima else None,
                 sin_lectura_desde=ahora - ultima.hora if ultima else None,
                 umbral=umbral_sin_transmitir(intervalo),
                 hora_cerrada=hora,
@@ -262,6 +317,21 @@ def estado_red(ahora: datetime) -> EstadoDeLaRed:
             )
         )
     return EstadoDeLaRed(ahora=ahora, sensores=sorted(estados, key=_orden))
+
+
+def promedio_de_ayer(sensor_id: int, hoy: date) -> dict[str, Decimal | None]:
+    """El promedio de 24 h de PM2.5 y PM10 del día anterior; None si el día no fue válido."""
+    inicio = datetime.combine(hoy - timedelta(days=1), datetime.min.time())
+    valores = dict(
+        ValorCalculado.objects.filter(
+            sensor_id=sensor_id,
+            periodo=Periodo.DIA,
+            inicio=inicio,
+            variable__in=["pm25", "pm10"],
+            es_valido=True,
+        ).values_list("variable", "valor")
+    )
+    return {"pm25": valores.get("pm25"), "pm10": valores.get("pm10")}
 
 
 def hueco_mas_largo(
@@ -294,3 +364,91 @@ def hueco_mas_largo(
         if hueco > umbral_sin_transmitir(intervalo) and hueco > mayor:
             mayor = hueco
     return mayor
+
+
+# Calendario del reporte mensual
+
+
+class EstadoDelDia(StrEnum):
+    EXCEDENCIA = "excedencia"
+    VALIDO = "valido"
+    INCOMPLETO = "incompleto"
+    SIN_LECTURAS = "sin_lecturas"
+    EN_CURSO = "en_curso"
+    POR_VENIR = "por_venir"
+
+
+ETIQUETAS_DEL_DIA = {
+    EstadoDelDia.EXCEDENCIA: "Excedencia",
+    EstadoDelDia.VALIDO: "Día válido",
+    EstadoDelDia.INCOMPLETO: "Incompleto",
+    EstadoDelDia.SIN_LECTURAS: "Sin lecturas",
+    EstadoDelDia.EN_CURSO: "Hoy, en curso",
+    EstadoDelDia.POR_VENIR: "Por venir",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class DiaDelCalendario:
+    fecha: date
+    estado: EstadoDelDia
+    con_lecturas: bool
+
+    @property
+    def etiqueta(self) -> str:
+        return ETIQUETAS_DEL_DIA[self.estado]
+
+
+def calendario_del_mes(
+    ids: list[int], primer_dia: date, ultimo_dia: date, hoy: date
+) -> dict[int, list[DiaDelCalendario]]:
+    """Cada día del mes de cada sensor, con el mismo criterio que la continuidad del panel.
+
+    Excedencia si el promedio de 24 h de PM2.5 o de PM10 la tuvo; válido si el día de PM2.5 lo
+    fue; incompleto si tuvo lecturas pero no alcanzó. Hoy está en curso y lo que sigue, por venir.
+    """
+    desde = datetime.combine(primer_dia, datetime.min.time())
+    hasta = datetime.combine(ultimo_dia + timedelta(days=1), datetime.min.time())
+    con_lecturas: dict[int, set[date]] = defaultdict(set)
+    for sensor_id, dia in (
+        Lectura.objects.filter(sensor_id__in=ids, hora__gte=desde, hora__lt=hasta)
+        .annotate(dia=TruncDate("hora"))
+        .values_list("sensor_id", "dia")
+        .distinct()
+    ):
+        con_lecturas[sensor_id].add(dia)
+    validos: dict[int, set[date]] = defaultdict(set)
+    excedencias: dict[int, set[date]] = defaultdict(set)
+    for sensor_id, variable, inicio, valido, excedencia in ValorCalculado.objects.filter(
+        sensor_id__in=ids,
+        periodo=Periodo.DIA,
+        variable__in=["pm25", "pm10"],
+        inicio__gte=desde,
+        inicio__lt=hasta,
+    ).values_list("sensor_id", "variable", "inicio", "es_valido", "excedencia"):
+        if valido and variable == "pm25":
+            validos[sensor_id].add(inicio.date())
+        if excedencia:
+            excedencias[sensor_id].add(inicio.date())
+
+    resultado = {}
+    for sensor_id in ids:
+        dias = []
+        fecha = primer_dia
+        while fecha <= ultimo_dia:
+            if fecha > hoy:
+                estado = EstadoDelDia.POR_VENIR
+            elif fecha == hoy:
+                estado = EstadoDelDia.EN_CURSO
+            elif fecha in excedencias[sensor_id]:
+                estado = EstadoDelDia.EXCEDENCIA
+            elif fecha in validos[sensor_id]:
+                estado = EstadoDelDia.VALIDO
+            elif fecha in con_lecturas[sensor_id]:
+                estado = EstadoDelDia.INCOMPLETO
+            else:
+                estado = EstadoDelDia.SIN_LECTURAS
+            dias.append(DiaDelCalendario(fecha, estado, fecha in con_lecturas[sensor_id]))
+            fecha += timedelta(days=1)
+        resultado[sensor_id] = dias
+    return resultado

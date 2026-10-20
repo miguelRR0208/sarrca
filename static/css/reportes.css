@@ -32,3 +32,264 @@
   font-size: 16px;
   font-weight: 600;
 }
+
+/* Promedio de 24 horas por sensor (reporte diario) */
+.promedios-sensor .encabezado-reporte h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.tabla-sensores {
+  border-collapse: separate;
+  border-spacing: 0 8px;
+}
+.tabla-sensores thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+  text-align: left;
+  padding: 0 14px;
+  border: 0;
+}
+.tabla-sensores tbody th,
+.tabla-sensores tbody td {
+  text-align: left;
+  padding: 12px 14px;
+  vertical-align: middle;
+  border-top: 1px solid var(--borde-tenue);
+  border-bottom: 1px solid var(--borde-tenue);
+  background: var(--superficie);
+}
+.tabla-sensores tbody th {
+  border-left: 1px solid var(--borde-tenue);
+  border-radius: 10px 0 0 10px;
+}
+.tabla-sensores tbody td:last-child {
+  border-right: 1px solid var(--borde-tenue);
+  border-radius: 0 10px 10px 0;
+}
+/* Las columnas de horas válidas llevan un fondo suave, para alternar con los promedios */
+.tabla-sensores td.col-horas {
+  background: var(--fondo);
+}
+.sensor-nombre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: ui-monospace, monospace;
+  font-size: 16px;
+  font-weight: 600;
+}
+.muestra-color {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.sensor-colonia,
+.horas-nota {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--texto-suave);
+}
+.horas-cifra {
+  display: block;
+  font-family: ui-monospace, monospace;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.horas-faltan .horas-cifra,
+.horas-faltan .horas-nota {
+  color: #b4461f;
+}
+.celda-promedio {
+  min-width: 220px;
+}
+.promedio-linea {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.promedio-linea strong {
+  min-width: 28px;
+  font-size: 20px;
+  font-weight: 500;
+}
+.promedio-estado {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--borde-tenue);
+  color: var(--texto-medio);
+}
+.promedio-dentro .promedio-estado {
+  background: #dff1ea;
+  color: #12644d;
+}
+.promedio-excedencia .promedio-estado {
+  background: #fbe3d8;
+  color: #9a3a17;
+}
+.promedio-barra {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--borde-tenue);
+}
+.promedio-barra span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+.promedio-dentro .promedio-barra span {
+  background: #1f8f6f;
+}
+.promedio-excedencia .promedio-barra span {
+  background: #b4461f;
+}
+.promedio-barra i {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 2px;
+  height: 14px;
+  background: var(--texto);
+}
+
+/* Filas que abren el día de un sensor */
+.fila-sensor {
+  cursor: pointer;
+}
+.tabla-sensores .fila-sensor:hover th,
+.tabla-sensores .fila-sensor:hover td {
+  border-color: var(--borde-control);
+}
+.fila-sensor:focus-visible {
+  outline: none;
+}
+.tabla-sensores .fila-sensor:focus-visible th,
+.tabla-sensores .fila-sensor:focus-visible td,
+.tabla-sensores .fila-elegida th,
+.tabla-sensores .fila-elegida td {
+  border-top: 2px solid #10302d;
+  border-bottom: 2px solid #10302d;
+}
+.tabla-sensores .fila-elegida th,
+.tabla-sensores .fila-elegida td:not(.col-horas) {
+  background: #f1f6f4;
+}
+.tabla-sensores .fila-elegida th,
+.tabla-sensores .fila-sensor:focus-visible th {
+  border-left: 2px solid #10302d;
+}
+.tabla-sensores .fila-elegida td:last-child,
+.tabla-sensores .fila-sensor:focus-visible td:last-child {
+  border-right: 2px solid #10302d;
+}
+
+/* Detalle del sensor: gráficas a la izquierda; promedios y observaciones a la derecha */
+.detalle-sensor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.detalle-graficas,
+.detalle-lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.detalle-sensor h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.sensor-nombre-mono {
+  font-family: ui-monospace, monospace;
+}
+.grafica-lienzo-barras {
+  height: 260px;
+}
+.lista-promedios {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lista-promedios li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--borde-tenue);
+}
+.lista-promedios li:last-child {
+  border-bottom: 0;
+}
+.lista-promedios li span {
+  display: block;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+.lista-promedios-valor strong {
+  font-size: 20px;
+  font-weight: 500;
+}
+.lista-promedios-valor small {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--texto-suave);
+}
+.lista-promedios-valor em {
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+/* Casillero de observaciones: alto acotado y con desplazamiento */
+.casillero {
+  max-height: min(320px, 45vh);
+  margin-top: 12px;
+  padding: 4px 12px 8px;
+  overflow-y: auto;
+  border: 1px solid var(--borde-tenue);
+  border-radius: 10px;
+  background: var(--fondo);
+}
+.casillero ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.casillero-seccion {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+.observacion {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--borde-tenue);
+}
+.observacion:last-child {
+  border-bottom: 0;
+}
+.observacion-hora {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  color: #b4461f;
+}
+@media (max-width: 1000px) {
+  .detalle-sensor {
+    grid-template-columns: 1fr;
+  }
+}

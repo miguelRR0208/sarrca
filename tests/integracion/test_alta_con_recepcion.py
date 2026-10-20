@@ -64,8 +64,6 @@ def test_alta_completa_con_la_muestra(client, cifrador, fuente, datos, ahora):
             "responsable": vecina.pk,
             "colonia": colonia.pk,
             "direccion": "Calle Hidalgo 123",
-            "latitud": "22.770900",
-            "longitud": "-102.583200",
         },
     )
     verificacion = VerificacionSensor.objects.get()
@@ -105,8 +103,9 @@ def test_alta_completa_con_la_muestra(client, cifrador, fuente, datos, ahora):
     assert vecina.rol == Rol.VECINO_CON_SENSOR
     assert vecina.estado == Estado.VALIDADA
 
-    # 4. El sondeo no repite nada y el cálculo ya tiene las horas.
-    assert sondear(lector)[sensor.pk].nuevas == 0
+    # 4. Cuando le toca de nuevo, el sondeo no repite nada y el cálculo ya tiene las horas.
+    assert sondear(lector) == {}
+    assert sondear(lector, ahora=ahora + timedelta(minutes=40))[sensor.pk].nuevas == 0
     assert Lectura.objects.filter(sensor=sensor).count() == len(guardadas)
     calcular(ahora)
     assert ValorCalculado.objects.filter(sensor=sensor, periodo=Periodo.HORA).exists()
@@ -129,8 +128,6 @@ def test_la_mac_que_la_nube_no_conoce_no_registra_nada(client, cifrador, datos):
             "responsable": vecina.pk,
             "colonia": colonia.pk,
             "direccion": "Calle Hidalgo 123",
-            "latitud": "22.770900",
-            "longitud": "-102.583200",
         },
     )
     atender_verificaciones(NubeSinEsaMac(), cifrador)

@@ -63,13 +63,28 @@ def test_la_portada_del_mes(client, octubre):
     sesion_de_administrador(client)
     respuesta = client.get(reverse("reportes:mensual"), {"mes": "2025-10", "sensores": octubre.pk})
     html = respuesta.content.decode()
-    assert "Reporte mensual · octubre de 2025" in html
-    assert "23 µg/m³ (24 de 31 días válidos)" in html
+    assert "Reporte mensual" in html and "Octubre de 2025" in html
+    assert "24 de 31" in html and "<strong>23</strong>" in html
     assert "5 oct y 12 oct" in html
-    assert "sin días válidos" in html  # PM10 no tiene ningún día válido
+    assert "Sin días válidos" in html  # PM10 no tiene ningún día válido
     assert "vigentes al 31/10/2025" in html
-    assert "33 µg/m³" in html and "60 µg/m³" in html
+    assert "33 en 24 h" in html and "60 en 24 h" in html
     assert "incumple" not in html.lower()
+
+
+def test_el_calendario_del_mes(client, octubre):
+    sesion_de_administrador(client)
+    respuesta = client.get(reverse("reportes:mensual"), {"mes": "2025-10", "sensores": octubre.pk})
+    dias = respuesta.context["filas_sensor"][0]["calendario"]
+    assert len(dias) == 31
+    estados = {dia.fecha.day: dia.estado for dia in dias}
+    assert estados[1] == "valido"
+    assert estados[5] == "excedencia" and estados[12] == "excedencia"
+    assert estados[27] == "incompleto"
+    assert estados[30] == "sin_lecturas"
+    html = respuesta.content.decode()
+    assert 'href="#lamina-20251005"' in html
+    assert 'id="lamina-20251005"' in html
 
 
 def test_una_lamina_por_dia_con_lecturas(client, octubre):

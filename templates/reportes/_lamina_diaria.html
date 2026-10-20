@@ -1,5 +1,5 @@
 {% with id_lamina=reporte.dia|date:"Ymd" %}{% with id_series="series-"|add:id_lamina %}
-<section class="tarjeta lamina" data-lamina="{{ id_series }}" aria-labelledby="titulo-{{ id_lamina }}">
+<section class="tarjeta lamina" id="lamina-{{ id_lamina }}" data-lamina="{{ id_series }}" aria-labelledby="titulo-{{ id_lamina }}">
   <div class="encabezado-reporte">
     <h2 id="titulo-{{ id_lamina }}">{{ reporte.titulo }}</h2>
     <span class="nota">Hora local</span>
@@ -23,6 +23,7 @@
     {% endfor %}
   </div>
 
+  {% if not diario %}
   <div class="tabla-desplazable">
     <table class="tabla">
       <caption>Promedios de 24 horas (horas válidas)</caption>
@@ -62,6 +63,8 @@
     <p class="nota">Ninguno en este día.</p>
     {% endif %}
   </div>
+
+  {% endif %}
 
   {{ reporte.graficas|json_script:id_series }}
   {% endif %}

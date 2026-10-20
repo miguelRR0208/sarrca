@@ -57,6 +57,7 @@ def _contexto(verificacion: VerificacionSensor) -> dict:
         "datos": datos,
         "en_espera": verificacion.estado in EN_ESPERA and not sin_atender,
         "sin_atender": sin_atender,
+        "revisado_en": ahora,
         "vencida": vencida(verificacion, ahora)
         or verificacion.estado == EstadoVerificacion.VENCIDA,
         "colonia": Colonia.objects.filter(pk=datos["colonia_id"]).first(),
@@ -64,9 +65,8 @@ def _contexto(verificacion: VerificacionSensor) -> dict:
         "lecturas_desde": desde,
         "nube_empieza_despues": verificacion.nube_conserva_desde is not None
         and verificacion.nube_conserva_desde > desde,
-        "fuera_de_zona": fuera_de_la_zona(
-            float(Decimal(datos["latitud"])), float(Decimal(datos["longitud"]))
-        ),
+        "fuera_de_zona": bool(datos.get("latitud") and datos.get("longitud"))
+        and fuera_de_la_zona(float(Decimal(datos["latitud"])), float(Decimal(datos["longitud"]))),
         "ultima": verificacion.ultima_lectura_resumen or {},
         "seccion": "sensores",
     }
