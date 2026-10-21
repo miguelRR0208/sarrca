@@ -12,13 +12,15 @@ import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 from django.db.models.functions import Now
 from django.utils import timezone
 
+from lecturas.models import Lectura
 from lecturas.services import Resultado, registrar_lectura
 from recepcion.models import ConsultaNube
 from recepcion.ports import (
@@ -43,6 +45,14 @@ PAGINAS_RECORRIDO_COMPLETO = 10
 PRESUPUESTO_RONDA_S = 10 * 60
 MINIMO_PARA_REINTENTAR_S = 2 * 60
 ESPERA_REINTENTO_S = 5
+
+# Un sensor que lleva mucho sin transmitir se consulta menos seguido.
+SIN_TRANSMITIR_LARGO = timedelta(hours=2)
+SIN_TRANSMITIR_MUY_LARGO = timedelta(days=30)
+ESPERA_SIN_TRANSMITIR_LARGO = timedelta(minutes=15)
+ESPERA_SIN_TRANSMITIR_MUY_LARGO = timedelta(hours=1)
+# Holgura para que una ronda que arranca unos segundos antes no se salte al sensor.
+HOLGURA_RONDA = timedelta(minutes=1)
 
 NUEVAS = {Resultado.GUARDADA, Resultado.COPIA_DISCREPANTE}
 YA_ESTABAN = {Resultado.REPETIDA, Resultado.COPIA_IDENTICA}
@@ -247,14 +257,66 @@ def sensores_activos() -> list[Sensor]:
     return list(Sensor.objects.filter(estado=EstadoSensor.ACTIVO).order_by("pk"))
 
 
-def sondear(lector: Lector, presupuesto: Presupuesto | None = None) -> dict[int, Resumen]:
-    """Primera página del historial (5 lecturas) de cada sensor activo, uno tras otro.
+def ciclo_del_sensor(intervalo_s: int | None) -> timedelta:
+    """El intervalo que el propio sensor informa; si no lo dice, el configurado."""
+    if intervalo_s:
+        return timedelta(seconds=intervalo_s)
+    return timedelta(minutes=settings.SARRCA_CICLO_SENSOR_MIN)
+
+
+def toca_consultar(
+    ahora: datetime,
+    ultima_lectura: datetime | None,
+    intervalo_s: int | None,
+    ultimo_intento: datetime | None,
+) -> bool:
+    """Si en esta ronda se le pregunta a la nube por el sensor.
+
+    Mientras no se cumple su ciclo desde la última lectura, la siguiente todavía no existe y no se
+    pregunta. Cumplido el ciclo, se pregunta en cada ronda hasta que llega; si lleva más de 2 h
+    sin transmitir, cada 15 min, y desde 30 días, cada hora. Sin lecturas, en cada ronda.
+    """
+    if ultima_lectura is None:
+        return True
+    sin_lectura = ahora - ultima_lectura
+    if sin_lectura < ciclo_del_sensor(intervalo_s):
+        return False
+    if sin_lectura < SIN_TRANSMITIR_LARGO or ultimo_intento is None:
+        return True
+    if sin_lectura < SIN_TRANSMITIR_MUY_LARGO:
+        espera = ESPERA_SIN_TRANSMITIR_LARGO
+    else:
+        espera = ESPERA_SIN_TRANSMITIR_MUY_LARGO
+    return ahora - ultimo_intento >= espera - HOLGURA_RONDA
+
+
+def sensores_por_consultar(ahora: datetime) -> list[Sensor]:
+    """Los sensores activos a los que les toca consulta en esta ronda."""
+    intentos = dict(ConsultaNube.objects.values_list("sensor_id", "ultimo_intento_en"))
+    elegidos = []
+    for sensor in sensores_activos():
+        ultima = (
+            Lectura.objects.filter(sensor=sensor)
+            .order_by("-hora")
+            .values_list("hora", "intervalo_s")
+            .first()
+        )
+        hora, intervalo_s = ultima if ultima else (None, None)
+        if toca_consultar(ahora, hora, intervalo_s, intentos.get(sensor.pk)):
+            elegidos.append(sensor)
+    return elegidos
+
+
+def sondear(
+    lector: Lector, presupuesto: Presupuesto | None = None, ahora: datetime | None = None
+) -> dict[int, Resumen]:
+    """Primera página del historial (5 lecturas) de cada sensor al que le toca, uno tras otro.
 
     Si se acaba el presupuesto de la ronda, los sensores que faltan esperan a la siguiente.
     """
     presupuesto = presupuesto or Presupuesto(PRESUPUESTO_RONDA_S)
     resumenes: dict[int, Resumen] = {}
-    for sensor in sensores_activos():
+    for sensor in sensores_por_consultar(ahora or timezone.now()):
         if presupuesto.agotado():
             logger.warning("Sondeo: se acabó el tiempo de la ronda antes del sensor %s", sensor.pk)
             break
