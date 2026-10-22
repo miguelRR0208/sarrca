@@ -13,6 +13,7 @@ from recepcion.services import (
     conciliar,
     leer_historial_diario,
     sondear,
+    toca_consultar,
 )
 from recepcion.tests.nube_falsa import INICIO, MAC, NubeFalsa, crear_sensor
 from sensores.cifrado import Cifrador, generar_clave
@@ -52,8 +53,9 @@ def test_el_sondeo_anota_el_exito_en_la_consulta_a_la_nube(sensor, cifrador):
 
 
 def test_leer_dos_veces_no_cambia_el_conteo(sensor, cifrador):
-    sondear(lector(NubeFalsa(), cifrador))
-    segundo = sondear(lector(NubeFalsa(), cifrador))
+    # La última lectura de la nube falsa es de las 04:35 del 01/10; a las 06:00 toca consultar.
+    sondear(lector(NubeFalsa(), cifrador), ahora=datetime(2026, 10, 1, 6, 0))
+    segundo = sondear(lector(NubeFalsa(), cifrador), ahora=datetime(2026, 10, 1, 6, 0))
     assert segundo[sensor.pk].nuevas == 0
     assert segundo[sensor.pk].ya_estaban == 5
     assert Lectura.objects.count() == 5
@@ -228,3 +230,50 @@ def test_sin_fuente_configurada_se_usa_la_nube(monkeypatch):
 
     monkeypatch.delenv("SARRCA_FUENTE", raising=False)
     assert isinstance(fuente_configurada(), FuenteEzData)
+
+
+# Cuándo le toca consulta a cada sensor
+
+
+def a_las(h, m=0, dia=17):
+    return datetime(2026, 10, dia, h, m)
+
+
+def test_antes_de_cumplir_el_ciclo_no_se_consulta():
+    assert not toca_consultar(a_las(9, 28), a_las(9, 0), 29 * 60, a_las(9, 25))
+    assert toca_consultar(a_las(9, 29), a_las(9, 0), 29 * 60, a_las(9, 25))
+
+
+def test_el_ciclo_lo_dice_el_sensor_o_la_configuracion(settings):
+    settings.SARRCA_CICLO_SENSOR_MIN = 29
+    assert not toca_consultar(a_las(9, 14), a_las(9, 0), 15 * 60, None)
+    assert toca_consultar(a_las(9, 15), a_las(9, 0), 15 * 60, None)
+    assert not toca_consultar(a_las(9, 28), a_las(9, 0), None, None)
+    assert toca_consultar(a_las(9, 29), a_las(9, 0), None, None)
+
+
+def test_cumplido_el_ciclo_se_consulta_en_cada_ronda_hasta_2_horas():
+    assert toca_consultar(a_las(10, 50), a_las(9, 0), 1800, a_las(10, 45))
+
+
+def test_despues_de_2_horas_cada_15_minutos():
+    assert not toca_consultar(a_las(12, 0), a_las(9, 0), 1800, a_las(11, 50))
+    assert toca_consultar(a_las(12, 5), a_las(9, 0), 1800, a_las(11, 50))
+
+
+def test_desde_30_dias_cada_hora():
+    ultima = datetime(2026, 9, 15, 9, 0)
+    assert not toca_consultar(a_las(12, 0), ultima, 1800, a_las(11, 15))
+    assert toca_consultar(a_las(12, 15), ultima, 1800, a_las(11, 15))
+
+
+def test_sin_lecturas_se_consulta_siempre():
+    assert toca_consultar(a_las(9, 0), None, None, a_las(8, 55))
+
+
+def test_el_sondeo_salta_al_sensor_que_aun_no_cumple_su_ciclo(sensor, cifrador):
+    nube = NubeFalsa()
+    sondear(lector(nube, cifrador), ahora=datetime(2026, 10, 1, 6, 0))
+    nube.llamadas.clear()
+    assert sondear(lector(nube, cifrador), ahora=datetime(2026, 10, 1, 4, 50)) == {}
+    assert nube.llamadas == []

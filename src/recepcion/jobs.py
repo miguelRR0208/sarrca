@@ -6,6 +6,7 @@ import functools
 import logging
 from datetime import datetime
 
+from django.conf import settings
 from django.db import close_old_connections
 
 from recepcion import alta, services
@@ -68,7 +69,12 @@ def rellenos():
 def registrar(programador, grupo: str) -> None:
     """Agrega al programador las tareas de la recepción, todas con `executor=grupo`."""
     programador.add_job(
-        sondeo, "interval", minutes=15, next_run_time=datetime.now(), id="sondeo", executor=grupo
+        sondeo,
+        "interval",
+        minutes=settings.SARRCA_SONDEO_MIN,
+        next_run_time=datetime.now(),
+        id="sondeo",
+        executor=grupo,
     )
     programador.add_job(
         historial_diario, "cron", hour=2, minute=10, id="historial_diario", executor=grupo
