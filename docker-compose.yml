@@ -9,6 +9,9 @@ x-app: &app
     # Dentro de Docker la base se llama "db" y escucha en 5432, diga lo que diga el .env
     SARRCA_DB_HOST: db
     SARRCA_DB_PUERTO: "5432"
+    # La web y el worker entran como el usuario de la aplicación. Los comandos de instalación
+    # piden el dueño con: docker compose exec -e SARRCA_DB_COMO_DUENO=1 web python manage.py ...
+    SARRCA_DB_COMO_DUENO: "0"
   depends_on:
     db:
       condition: service_healthy
@@ -21,8 +24,11 @@ services:
     image: postgres:18
     environment:
       POSTGRES_DB: ${SARRCA_DB_NOMBRE:-sarrca}
-      POSTGRES_USER: ${SARRCA_DB_USUARIO:-sarrca}
-      POSTGRES_PASSWORD: ${SARRCA_DB_CONTRASENA:?Falta SARRCA_DB_CONTRASENA en el .env}
+      POSTGRES_USER: ${SARRCA_DB_DUENO:-sarrca_owner}
+      POSTGRES_PASSWORD: ${SARRCA_DB_DUENO_CONTRASENA:?Falta SARRCA_DB_DUENO_CONTRASENA en el .env}
+      # Para docker/db/00_roles.sh, que crea el usuario de la aplicación
+      SARRCA_DB_USUARIO: ${SARRCA_DB_USUARIO:-sarrca_app}
+      SARRCA_DB_CONTRASENA: ${SARRCA_DB_CONTRASENA:?Falta SARRCA_DB_CONTRASENA en el .env}
       TZ: America/Mexico_City
       PGTZ: America/Mexico_City
     command: ["postgres", "-c", "timezone=America/Mexico_City"]
@@ -31,8 +37,11 @@ services:
       - "127.0.0.1:${SARRCA_DB_PUERTO:-5432}:5432"
     volumes:
       - datos_db:/var/lib/postgresql
+      - ./docker/db:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Por TCP: mientras corre el script de inicio, la base solo escucha por el socket local y
+      # todavía no debe contar como lista
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
