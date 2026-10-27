@@ -34,7 +34,7 @@ Lo que **no** va todavía (ni el código ni sus tablas): bitácora, monitoreo de
 | Tareas en segundo plano | APScheduler, en un contenedor aparte (`worker`) |
 | Cifrado | `cryptography` (Fernet) |
 | Contenedores | Docker Compose |
-| Calidad | pytest y ruff, que cada quien corre antes de abrir su PR (la integración continua llega después) |
+| Calidad | pytest, ruff e import-linter, que cada quien corre antes de abrir su PR (la integración continua llega después) |
 
 ---
 
@@ -77,19 +77,22 @@ Hay dos excepciones a propósito:
 - **`calculo/dominio/`** es Python puro, **sin Django y sin base de datos**. Ahí van las reglas de la norma (hora válida, concentración horaria, promedio de 24 h, excedencias, promedio mensual). Así se pueden probar solitas contra el cálculo a mano.
 - **`recepcion/ports.py` + `recepcion/adapters/`**: EzData no tiene documentación y puede cambiar cuando quiera, entonces el resto del sistema habla con una interfaz (`FuenteDeLecturas`) y solo `adapters/ezdata.py` sabe cómo responde la nube. Para pruebas hay otra fuente que lee de un archivo.
 
-En cada PR se revisa a mano que:
+Estas reglas las revisa import-linter (`lint-imports`, ver [Pruebas](#pruebas)):
 
-1. ningún módulo importe `reportes`,
-2. solo `recepcion.adapters` sepa de EzData,
-3. `calculo.dominio` no importe Django.
+1. ningún módulo importa `reportes`,
+2. solo `recepcion` conoce `recepcion.adapters` (nadie más sabe de EzData),
+3. `calculo.dominio` no importa Django,
+4. `lecturas` no importa `recepcion` (los tipos de la lectura que llega están en `lecturas/tipos.py`).
 
-(Después lo revisará solo import-linter, cuando haya integración continua.)
+Están en `pyproject.toml`. Si una regla les estorba, platíquenlo antes de cambiarla.
 
 ### Cosas que hay que respetar sí o sí
 
 - **Hora local de Zacatecas en todo**: `USE_TZ=False` y `TIME_ZONE="America/Mexico_City"`, igual en los contenedores y en APScheduler. EzData manda la hora en UTC+8; se convierte en el adaptador y en ningún otro lado.
 - **MAC y token de los sensores van cifrados** (y la MAC con una huella HMAC para poder buscarla). Nunca deben salir en logs ni en mensajes de error.
-- **Las lecturas solo se insertan**, no se editan ni se borran. Todas entran por `lecturas.services.registrar_lectura`, que evita duplicados con la clave (sensor, hora de la nube, huella).
+- **Las lecturas solo se insertan**, no se editan ni se borran. Todas entran por `lecturas.services.registrar_lectura`, que evita duplicados con la clave (sensor, hora de la nube, huella). Esto no depende solo del código: también lo cuida la base (siguiente punto).
+- **Dos usuarios en la base.** La web y el worker entran como `sarrca_app`, que en `lectura` y `parametro` solo puede leer y agregar. Las migraciones y los comandos de instalación entran como el dueño, `sarrca_owner`. Además, un disparador rechaza cambiar o borrar lecturas y límites aunque lo intente el dueño. Si agregas una tabla, clasifícala en `src/operacion/permisos.py` (si se te olvida, falla una prueba) y, si es de solo inserción, ponle su disparador en la migración que la crea (copia lo de `lecturas/migrations/0002_solo_insercion.py`).
+- **En las pruebas tampoco se cambian lecturas.** Un `.update()` o `.delete()` sobre `Lectura` o `Parametro` truena con «La tabla … es de solo inserción», también en pytest. Crea las lecturas ya con los valores que necesitas en vez de crearlas y luego cambiarlas. Y no uses `@pytest.mark.django_db(transaction=True)`: esas pruebas limpian vaciando las tablas y la base no lo deja.
 - Se guarda el dato crudo tal cual llega (el campo `value`), pero **sin el token**.
 - Un valor que no vino es `None`, **no** `0`.
 - Se redondea solo al final: un decimal en la hora y en el día.
@@ -110,11 +113,12 @@ Traviesos.py/
 ├── Dockerfile                   # una sola imagen para web y worker
 ├── .env.example                 # nombres de las variables, sin valores
 ├── requirements.txt
-├── pyproject.toml               # ruff y pytest (pythonpath = ["src"])
+├── pyproject.toml               # ruff, pytest (pythonpath = ["src"]) e import-linter
 ├── manage.py
 ├── .github/workflows/ci.yml     # (después) pruebas y ruff en cada PR
 │
 ├── config/                      # settings.py, urls.py, wsgi.py
+├── docker/db/00_roles.sh        # crea el usuario de la aplicación cuando nace la base
 │
 ├── src/
 │   ├── cuentas/                 # usuarios y roles, login, bloqueo por intentos, permisos,
@@ -129,7 +133,7 @@ Traviesos.py/
 │   ├── calculo/
 │   │   └── dominio/             # la norma en Python puro: tipos, cobertura, horario, diario, mensual, redondeo
 │   ├── reportes/                # series para las gráficas, láminas del día, reportes diario y mensual
-│   ├── operacion/               # por ahora vacío
+│   ├── operacion/               # comando aplicar_permisos (qué puede hacer la web y el worker en cada tabla)
 │   ├── bitacora/                # (después)
 │   └── notificaciones/          # (después) correos
 │
@@ -181,7 +185,7 @@ Necesitas Docker Desktop (o Docker con Compose) y, para correr las pruebas desde
    copy .env.example .env
    ```
 
-   Llena `DJANGO_SECRET_KEY` (cualquier texto largo y secreto), `SARRCA_DB_CONTRASENA` (la contraseña que tendrá la base) y `SARRCA_CLAVE_SECRETOS`, que se genera así:
+   Llena `DJANGO_SECRET_KEY` (cualquier texto largo y secreto), las dos contraseñas de la base (`SARRCA_DB_DUENO_CONTRASENA` para el dueño y `SARRCA_DB_CONTRASENA` para el usuario de la aplicación; que sean distintas) y `SARRCA_CLAVE_SECRETOS`, que se genera así:
 
    ```bash
    python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
@@ -196,22 +200,26 @@ Necesitas Docker Desktop (o Docker con Compose) y, para correr las pruebas desde
    docker compose up -d --build db web
    ```
 
-3. **Preparar la base**, en este orden:
+   La primera vez que se crea la base se crea también el usuario de la aplicación, con las contraseñas del `.env`. Si después cambias alguna de las dos, hay que recrear la base: `docker compose down -v` (**borra todos los datos**) y volver a empezar desde aquí.
+
+3. **Preparar la base**, en este orden. Llevan `-e SARRCA_DB_COMO_DUENO=1` porque se corren como el dueño de la base:
 
    ```bash
-   docker compose exec web python manage.py migrate
-   docker compose exec web python manage.py loaddata colonias
-   docker compose exec web python manage.py crear_admin --correo tu-correo@ejemplo.mx --nombre "Tu nombre"
+   docker compose exec -e SARRCA_DB_COMO_DUENO=1 web python manage.py migrate
+   docker compose exec -e SARRCA_DB_COMO_DUENO=1 web python manage.py aplicar_permisos
+   docker compose exec -e SARRCA_DB_COMO_DUENO=1 web python manage.py loaddata colonias
+   docker compose exec -e SARRCA_DB_COMO_DUENO=1 web python manage.py crear_admin --correo tu-correo@ejemplo.mx --nombre "Tu nombre"
    ```
 
    - `migrate` crea las tablas y carga los límites de la NOM-025.
+   - `aplicar_permisos` le da al usuario de la aplicación sus permisos tabla por tabla. **Córrelo después de cada `migrate`**; si no, la web y el worker no pueden usar las tablas nuevas.
    - `loaddata colonias` carga el catálogo de colonias de Zacatecas y Guadalupe. Sin él no se puede registrar ningún sensor.
    - `crear_admin` crea la cuenta de la Administradora y te pide su contraseña dos veces (mínimo 8 caracteres).
 
 4. **Las cuentas de los vecinos responsables.** Se cargan desde un CSV con las columnas `correo,nombre,municipio,colonia`. El de verdad lleva datos personales y nunca se sube al repositorio; para probar está `tests/datos/precarga_cuentas_ejemplo.csv`. La contraseña inicial de esas cuentas sale de `SARRCA_PRECARGA_CONTRASENA` (sin ella, las cuentas se crean pero no pueden entrar):
 
    ```bash
-   docker compose exec -e SARRCA_PRECARGA_CONTRASENA=una-contraseña-de-prueba web python manage.py precargar_cuentas tests/datos/precarga_cuentas_ejemplo.csv
+   docker compose exec -e SARRCA_DB_COMO_DUENO=1 -e SARRCA_PRECARGA_CONTRASENA=una-contraseña-de-prueba web python manage.py precargar_cuentas tests/datos/precarga_cuentas_ejemplo.csv
    ```
 
 5. **Arrancar el proceso de fondo**, ya con la base lista:
@@ -229,7 +237,7 @@ Si cambias `SARRCA_FUENTE`, `SARRCA_SONDEO_MIN` o `SARRCA_CICLO_SENSOR_MIN` en e
 
 ### Pruebas
 
-La base corre en Docker y las pruebas desde tu máquina (el `.env` ya apunta a `127.0.0.1`):
+La base corre en Docker y las pruebas desde tu máquina (el `.env` ya apunta a `127.0.0.1` y, con `SARRCA_DB_COMO_DUENO=1`, entra como el dueño, que es el que puede crear la base de pruebas):
 
 ```bash
 python -m venv .venv
@@ -238,6 +246,25 @@ pip install -r requirements.txt
 docker compose up -d db
 pytest
 ruff check .
+$env:PYTHONPATH="src"; lint-imports    # en Linux o Mac: PYTHONPATH=src lint-imports
 ```
 
+Antes de abrir tu PR corre las tres: `pytest`, `ruff check .` y `lint-imports`. La última revisa que los módulos no se mezclen (ver [Capas dentro de cada módulo](#capas-dentro-de-cada-módulo)).
+
 Si el puerto 5432 de tu máquina ya está ocupado (por ejemplo, porque tienes otro PostgreSQL), pon otro en `SARRCA_DB_PUERTO` del `.env`, como `55432`, y vuelve a levantar la base.
+
+### Si ya tenías la base de antes de los dos usuarios
+
+Antes la base tenía un solo usuario, `sarrca`. Ese usuario ya no existe, así que después del pull tu base local no va a arrancar bien (sale `password authentication failed` o `role "sarrca" does not exist`). Para arreglarlo:
+
+1. En tu `.env`, copia de `.env.example` las variables nuevas: `SARRCA_DB_DUENO`, `SARRCA_DB_DUENO_CONTRASENA`, `SARRCA_DB_USUARIO=sarrca_app` y `SARRCA_DB_COMO_DUENO=1`. Pon dos contraseñas distintas.
+2. Borra tu base local: `docker compose down -v` (**se pierden los datos que tenías**; solo eran de prueba).
+3. `pip install -r requirements.txt` (entró import-linter) y `docker compose up -d --build db web`.
+4. Repite la [Instalación](#instalación) desde el paso 3.
+
+### Cosas que te pueden sorprender
+
+- **`permission denied for table …` en la web o el worker:** faltó `aplicar_permisos` después de `migrate`, o la tabla nueva no está en `src/operacion/permisos.py`.
+- **`password authentication failed` después de cambiar el `.env`:** las contraseñas de la base solo se leen la primera vez que se crea. Si las cambias, `docker compose down -v` y vuelve a instalar.
+- **Web y worker fuera de Docker:** si los corres directo en tu máquina (`runserver`, `python worker/main.py`), con `SARRCA_DB_COMO_DUENO=1` entran como el dueño y no te vas a dar cuenta si a algo le falta un permiso. Antes de subir algo que escriba en la base, pruébalo en Docker.
+- **`docker/db/00_roles.sh` tiene que quedarse con saltos de línea LF.** Si tu editor lo guarda con CRLF, la base no arranca. El `.gitattributes` ya lo cuida al clonar; solo no lo copies y pegues en un archivo nuevo desde Windows.

@@ -10,6 +10,35 @@ pythonpath = ["src", "."]
 testpaths = ["src", "tests"]
 addopts = "--import-mode=importlib"
 
+# Reglas de dependencias entre apps. Se revisan con: lint-imports
+[tool.importlinter]
+root_packages = ["cuentas", "sensores", "recepcion", "lecturas", "calculo", "reportes", "operacion"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Nadie importa reportes"
+type = "forbidden"
+source_modules = ["cuentas", "sensores", "recepcion", "lecturas", "calculo", "operacion"]
+forbidden_modules = ["reportes"]
+
+[[tool.importlinter.contracts]]
+name = "El núcleo del cálculo no depende de Django"
+type = "forbidden"
+source_modules = ["calculo.dominio"]
+forbidden_modules = ["django"]
+
+[[tool.importlinter.contracts]]
+name = "Solo la recepción conoce los adaptadores de la nube y del archivo"
+type = "forbidden"
+source_modules = ["cuentas", "sensores", "lecturas", "calculo", "reportes", "operacion"]
+forbidden_modules = ["recepcion.adapters"]
+
+[[tool.importlinter.contracts]]
+name = "Las lecturas no dependen de la recepción"
+type = "forbidden"
+source_modules = ["lecturas"]
+forbidden_modules = ["recepcion"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
@@ -19,4 +48,4 @@ extend-exclude = ["*/migrations/*"]
 select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["config", "cuentas", "sensores", "recepcion", "lecturas", "calculo", "reportes", "worker"]
+known-first-party = ["config", "cuentas", "sensores", "recepcion", "lecturas", "calculo", "reportes", "operacion", "worker"]
