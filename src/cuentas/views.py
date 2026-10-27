@@ -1,11 +1,21 @@
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 
-from cuentas.forms import AccesoForm
-from cuentas.services import ResultadoAcceso, cerrar_sesion, destino_inicial, iniciar_sesion
+from cuentas.forms import AccesoForm, RegistroForm
+from cuentas.services import (
+    VERSION_AVISO_PRIVACIDAD,
+    AvisoPrivacidadNoAceptado,
+    CorreoYaRegistrado,
+    ResultadoAcceso,
+    cerrar_sesion,
+    destino_inicial,
+    iniciar_sesion,
+    registrar_vecino,
+)
 
 # El mismo mensaje para un correo que no existe, una contraseña mala y una cuenta que no puede
 # entrar: así no se revela qué correos están registrados.
@@ -64,3 +74,48 @@ def salir(request):
 def inicio(request):
     """Página inicial de los vecinos. En el MVP todavía no tiene funciones."""
     return render(request, "cuentas/inicio.html")
+
+
+@require_http_methods(["GET", "POST"])
+def registro(request):
+    """Registro de un vecino con aceptación del aviso de privacidad. Es una vista pública."""
+    if request.user.is_authenticated:
+        return redirect(destino_inicial(request.user))
+
+    formulario = RegistroForm(request.POST or None)
+    if request.method == "POST" and formulario.is_valid():
+        datos = formulario.cleaned_data
+        try:
+            registrar_vecino(
+                nombre=datos["nombre"],
+                correo=datos["correo"],
+                contrasena=datos["contrasena"],
+                colonia=datos["colonia"],
+                acepta_aviso_privacidad=datos["acepta_aviso_privacidad"],
+            )
+        except CorreoYaRegistrado:
+            formulario.add_error("correo", "Ya existe una cuenta con ese correo.")
+        except AvisoPrivacidadNoAceptado:
+            formulario.add_error(
+                "acepta_aviso_privacidad",
+                "Debes aceptar el aviso de privacidad para crear tu cuenta.",
+            )
+        except ValidationError as error:
+            formulario.add_error("contrasena", error)
+        else:
+            return redirect("cuentas:registro_exitoso")
+    return render(request, "cuentas/registro.html", {"formulario": formulario})
+
+
+@require_http_methods(["GET"])
+def registro_exitoso(request):
+    """Confirma que la cuenta se creó y que queda pendiente de validación."""
+    return render(request, "cuentas/registro_exitoso.html")
+
+
+@require_http_methods(["GET"])
+def aviso_privacidad(request):
+    """Aviso de privacidad, consultable en todo momento y sin iniciar sesión."""
+    return render(
+        request, "cuentas/aviso_privacidad.html", {"version": VERSION_AVISO_PRIVACIDAD}
+    )

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Cuenta creada · SARRCA{% endblock %}
+{% block contenido %}
+  <h1 class="h3 mb-3">Tu cuenta fue creada</h1>
+  <div class="alert alert-success">
+    Tu cuenta quedó <strong>pendiente de validación</strong>. Mientras tanto puedes
+    consultar la información; podrás enviar reportes cuando la persona administradora
+    valide tu cuenta.
+  </div>
+  <a href="{% url 'cuentas:entrar' %}" class="btn btn-primary">Iniciar sesión</a>
+{% endblock %}

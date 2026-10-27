@@ -13,7 +13,7 @@ from enum import StrEnum
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.password_validation import validate_password
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -178,4 +178,66 @@ def crear_administrador(correo: str, nombre: str, contrasena: str) -> Cuenta:
     cuenta.full_clean(exclude=["password", "creada_en", "actualizada_en"])
     cuenta.save()
     logger.info("Cuenta de Administrador creada (cuenta %s)", cuenta.pk)
+    return cuenta
+
+
+# --- Registro de vecino (HU-001, RF-01) -------------------------------------------------------
+
+# Versión del texto del aviso de privacidad que se muestra. Al cambiar el texto de
+# `templates/cuentas/aviso_privacidad.html`, se cambia también esta versión.
+VERSION_AVISO_PRIVACIDAD = "2026-10-borrador-1"
+
+
+class RegistroInvalido(Exception):
+    """El registro no se pudo completar por un dato de la persona."""
+
+
+class AvisoPrivacidadNoAceptado(RegistroInvalido):
+    """La persona no aceptó el aviso de privacidad."""
+
+
+class CorreoYaRegistrado(RegistroInvalido):
+    """Ya existe una cuenta con ese correo."""
+
+
+@transaction.atomic
+def registrar_vecino(
+    *, nombre: str, correo: str, contrasena: str, colonia, acepta_aviso_privacidad: bool
+) -> Cuenta:
+    """Crea la cuenta de un vecino que se registra por su cuenta.
+
+    La cuenta nace siempre como Vecino sin sensor, por validar y de registro propio: la función
+    no recibe el rol ni el estado, así que el registro no puede ofrecer otro. Una cuenta por
+    validar consulta, pero todavía no reporta.
+
+    Lanza `AvisoPrivacidadNoAceptado` si no se aceptó el aviso, `CorreoYaRegistrado` si el correo
+    ya existe y `ValidationError` de Django si la contraseña no cumple las reglas.
+    """
+    if not acepta_aviso_privacidad:
+        raise AvisoPrivacidadNoAceptado()
+
+    correo = normalizar_correo(correo)
+    validate_password(contrasena)
+    if Cuenta.objects.filter(correo=correo).exists():
+        raise CorreoYaRegistrado()
+
+    cuenta = Cuenta(
+        correo=correo,
+        nombre=nombre.strip(),
+        colonia=colonia,
+        rol=Rol.VECINO_SIN_SENSOR,
+        estado=Estado.POR_VALIDAR,
+        origen=Origen.REGISTRO_PROPIO,
+        aviso_privacidad_version=VERSION_AVISO_PRIVACIDAD,
+        aviso_privacidad_aceptado_en=timezone.now(),
+    )
+    cuenta.set_password(contrasena)
+    cuenta.full_clean(exclude=["password", "creada_en", "actualizada_en"])
+    try:
+        # El punto de guardado deja sana la transacción si dos registros chocan a la vez.
+        with transaction.atomic():
+            cuenta.save()
+    except IntegrityError as error:
+        raise CorreoYaRegistrado() from error
+    logger.info("Cuenta de vecino registrada (cuenta %s)", cuenta.pk)
     return cuenta

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Aviso de privacidad · SARRCA{% endblock %}
+{% block contenido %}
+{% comment %}
+  BORRADOR. El texto debe ser validado por la clienta (la investigadora, responsable del
+  tratamiento) antes de publicarse. Al cambiarlo, actualiza VERSION_AVISO_PRIVACIDAD en
+  src/cuentas/services.py.
+{% endcomment %}
+  <h1 class="h3 mb-1">Aviso de privacidad</h1>
+  <p class="text-muted small">Versión {{ version }} (borrador pendiente de validación)</p>
+
+  <h2 class="h5 mt-4">Quién es responsable de tus datos</h2>
+  <p>[Nombre y datos de contacto de la persona responsable: por completar].</p>
+
+  <h2 class="h5 mt-4">Qué datos recabamos</h2>
+  <ul>
+    <li>Nombre, correo electrónico, contraseña (guardada de forma cifrada) y colonia.</li>
+    <li>Si envías un reporte: fotografías sin ubicación GPS, hora y una referencia del lugar.</li>
+  </ul>
+  <p>No recabamos datos de salud.</p>
+
+  <h2 class="h5 mt-4">Para qué los usamos</h2>
+  <ul>
+    <li>Crear y validar tu cuenta.</li>
+    <li>Enviarte alertas y avisos por correo.</li>
+    <li>Atender los reportes que envíes.</li>
+  </ul>
+
+  <h2 class="h5 mt-4">Quién ve qué</h2>
+  <ul>
+    <li>La persona administradora ve tu nombre, correo, colonia, reportes y fotografías.
+      Solo ella ve el nombre del anfitrión de un sensor y las fotografías de instalación.</li>
+    <li>El público solo ve la colonia y datos sin relación con una persona.</li>
+  </ul>
+
+  <h2 class="h5 mt-4">Si cancelas tu cuenta</h2>
+  <p>Tus datos se bloquean y después se suprimen. Las lecturas de los sensores se
+    conservan sin datos que te identifiquen.</p>
+{% endblock %}
