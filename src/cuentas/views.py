@@ -94,7 +94,9 @@ def registro(request):
                 acepta_aviso_privacidad=datos["acepta_aviso_privacidad"],
             )
         except CorreoYaRegistrado:
-            formulario.add_error("correo", "Ya existe una cuenta con ese correo.")
+            # Misma respuesta que un registro nuevo: no se revela qué correos ya existen
+            # (ficha de RF-01, IU-12). Quien ya tiene cuenta puede iniciar sesión desde ahí.
+            return redirect("cuentas:registro_exitoso")
         except AvisoPrivacidadNoAceptado:
             formulario.add_error(
                 "acepta_aviso_privacidad",

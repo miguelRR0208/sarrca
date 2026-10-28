@@ -135,11 +135,12 @@ def test_contrasenas_distintas_se_rechazan(client, colonia):
     assert Cuenta.objects.count() == 0
 
 
-def test_correo_repetido_muestra_error(client, colonia):
+def test_correo_repetido_no_revela_que_existe_ni_crea_otra_cuenta(client, colonia):
     client.post(reverse("cuentas:registro"), _datos_formulario(colonia))
     respuesta = client.post(reverse("cuentas:registro"), _datos_formulario(colonia))
-    assert respuesta.status_code == 200
-    assert "Ya existe una cuenta con ese correo" in respuesta.content.decode()
+    assert respuesta.status_code == 302
+    assert respuesta.url == reverse("cuentas:registro_exitoso")
+    assert "Ya existe" not in respuesta.content.decode()
     assert Cuenta.objects.count() == 1
 
 
