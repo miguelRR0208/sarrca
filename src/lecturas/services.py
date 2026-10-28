@@ -13,7 +13,7 @@ from django.utils import timezone
 from calculo.cola import causa_por_llegada, marcar_recalculo
 from lecturas.huella import huella_valores
 from lecturas.models import Lectura, OrigenLectura
-from recepcion.ports import LecturaNormalizada, Origen
+from lecturas.tipos import LecturaNormalizada, Origen
 from sensores.models import Sensor
 
 logger = logging.getLogger("lecturas")

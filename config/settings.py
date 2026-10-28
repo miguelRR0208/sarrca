@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     "lecturas",
     "calculo",
     "reportes",
+    "operacion",
 ]
 
 MIDDLEWARE = [
@@ -90,12 +91,22 @@ TEMPLATES = [
     }
 ]
 
+# Dos usuarios de la base: la web y el worker entran como el de la aplicación, que no puede cambiar
+# ni borrar lecturas; las migraciones, los comandos de instalación y pytest, como el dueño.
+SARRCA_DB_USUARIO_APP = os.environ.get("SARRCA_DB_USUARIO", "sarrca_app")
+if _bool("SARRCA_DB_COMO_DUENO"):
+    _db_usuario = os.environ.get("SARRCA_DB_DUENO", "sarrca_owner")
+    _db_contrasena = os.environ.get("SARRCA_DB_DUENO_CONTRASENA", "")
+else:
+    _db_usuario = SARRCA_DB_USUARIO_APP
+    _db_contrasena = os.environ.get("SARRCA_DB_CONTRASENA", "")
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ.get("SARRCA_DB_NOMBRE", "sarrca"),
-        "USER": os.environ.get("SARRCA_DB_USUARIO", "sarrca"),
-        "PASSWORD": os.environ.get("SARRCA_DB_CONTRASENA", ""),
+        "USER": _db_usuario,
+        "PASSWORD": _db_contrasena,
         "HOST": os.environ.get("SARRCA_DB_HOST", "127.0.0.1"),
         "PORT": os.environ.get("SARRCA_DB_PUERTO", "5432"),
         "OPTIONS": {"connect_timeout": 10},

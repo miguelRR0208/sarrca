@@ -9,3 +9,4 @@ cryptography>=46,<47
 pytest~=9.0
 pytest-django~=4.11
 ruff~=0.15.0
+import-linter~=2.15.0

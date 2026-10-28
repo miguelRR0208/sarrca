@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta
 
 import pytest
+from django.conf import settings
 
 from calculo.models import MarcaRecalculo
 from lecturas.models import Lectura
@@ -8,6 +9,7 @@ from recepcion.adapters.archivo import FuenteDeArchivo
 from recepcion.models import ConsultaNube
 from recepcion.ports import FuenteNoDisponible, SensorConsultado
 from recepcion.services import (
+    PRESUPUESTO_RONDA_S,
     Lector,
     Presupuesto,
     conciliar,
@@ -118,6 +120,10 @@ def test_si_se_acaba_la_ronda_los_demas_sensores_esperan(db, cifrador):
     resumenes = sondear(lector(nube, cifrador), presupuesto)
     assert len(resumenes) == 1
     assert len(nube.llamadas) == 1
+
+
+def test_la_ronda_termina_antes_de_que_toque_la_siguiente():
+    assert PRESUPUESTO_RONDA_S < settings.SARRCA_SONDEO_MIN * 60
 
 
 def test_un_token_que_cambio_se_renueva_y_se_guarda_cifrado(sensor, cifrador):

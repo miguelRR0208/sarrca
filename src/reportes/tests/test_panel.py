@@ -60,14 +60,15 @@ def crear_sensor(nombre, colonia=None, admin=None, desde=date(2026, 9, 1), **ext
     return sensor
 
 
-def lectura(sensor, hora, intervalo_s=1800):
+def lectura(sensor, hora, intervalo_s=1800, pm2_5=10.0, pm10_0=None):
     return Lectura.objects.create(
         sensor=sensor,
         hora=hora,
         hora_nube_original="x",
         ruta="history",
         origen="nube",
-        pm2_5=10.0,
+        pm2_5=pm2_5,
+        pm10_0=pm10_0,
         intervalo_s=intervalo_s,
         huella_valores=f"{sensor.pk}-{hora.isoformat()}".ljust(64, "x"),
         crudo="{}",
@@ -201,8 +202,7 @@ def test_la_continuidad_cubre_30_dias(db):
 
 def test_trae_pm25_y_pm10_de_la_ultima_lectura(db):
     sensor = crear_sensor("S-1")
-    lectura(sensor, a_las(11))
-    Lectura.objects.filter(sensor=sensor).update(pm2_5=21.3, pm10_0=34.8)
+    lectura(sensor, a_las(11), pm2_5=21.3, pm10_0=34.8)
     datos = de(estado_red(a_las(12)), "S-1")
     assert (datos.ultima_pm25, datos.ultima_pm10) == (21.3, 34.8)
 

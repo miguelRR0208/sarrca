@@ -42,7 +42,8 @@ TAMANO_HISTORIAL = 50
 PAGINAS_DIARIAS = 2
 PAGINAS_RECORRIDO_COMPLETO = 10
 
-PRESUPUESTO_RONDA_S = 10 * 60
+# Menor que el intervalo del sondeo: una ronda termina antes de que toque la siguiente.
+PRESUPUESTO_RONDA_S = 4 * 60
 MINIMO_PARA_REINTENTAR_S = 2 * 60
 ESPERA_REINTENTO_S = 5
 
